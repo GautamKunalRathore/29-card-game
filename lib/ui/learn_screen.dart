@@ -1,0 +1,321 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../engine/cards.dart';
+import 'card_view.dart';
+import 'theme.dart';
+
+/// A lesson is a short explanation and one question answered by tapping cards.
+class Lesson {
+  const Lesson({
+    required this.title,
+    required this.text,
+    required this.question,
+    required this.cards,
+    required this.right,
+    required this.why,
+    this.table = const [],
+  });
+  final String title, text, question, why;
+
+  /// Cards already on the table, then the cards to choose from.
+  final List<String> table, cards;
+  final Set<String> right;
+}
+
+const lessons = [
+  Lesson(
+    title: 'Jack is king',
+    text:
+        '29 uses 32 cards, 7 to Ace. In every suit the order is '
+        'J, 9, A, 10, K, Q, 8, 7. The Jack is worth 3 points, the 9 is 2, '
+        'the Ace and 10 are 1 each. The rest are worth nothing.',
+    question: 'All four played spades. Which card wins the trick?',
+    cards: ['AS', '9S', 'KS', '10S'],
+    right: {'9S'},
+    why: 'With no Jack around, the 9 beats the Ace, 10 and King.',
+  ),
+  Lesson(
+    title: 'Follow suit',
+    text:
+        'You and Partner play against Left and Right. Play goes to the right. '
+        'If you have the suit that was led, you must play it.',
+    question: 'Hearts were led. Which card may you play?',
+    table: ['10H'],
+    cards: ['JS', '7H', '9C', 'AD'],
+    right: {'7H'},
+    why: 'You hold a heart, so you must play it, even a losing one.',
+  ),
+  Lesson(
+    title: 'Bidding',
+    text:
+        'After four cards, players bid how many of the 28 points their team '
+        'will take, from 16 up. If someone raises you, match them to keep the '
+        'bid. The winner hides one card face down: its suit is trump.',
+    question: 'You won the bid. Which suit makes the best trump?',
+    cards: ['JC', '9C', '7H', 'QD'],
+    right: {'JC', '9C'},
+    why:
+        'Clubs: you hold the two strongest. Hide the lower one, '
+        'and it comes back to you when trump is opened.',
+  ),
+  Lesson(
+    title: 'Opening trump',
+    text:
+        "Trump stays secret and has no power until it is opened. If you can't "
+        'follow suit you may open it. You must then play a trump if you have '
+        'one. From then on, any trump beats every other suit.',
+    question: 'You opened trump and it is diamonds. Which card may you play?',
+    table: ['JH', '9H'],
+    cards: ['JS', '7D', 'AC', '9S'],
+    right: {'7D'},
+    why: 'Even the 7 of trump beats the Jack of hearts.',
+  ),
+  Lesson(
+    title: 'The pair',
+    text:
+        'King and Queen of trump in one hand are a pair. It counts once trump '
+        'is open and that side wins a trick. The bidders then need 4 points '
+        'fewer (never below 16). If defenders have it, bidders need 4 more.',
+    question: 'Trump is spades. Which two cards are the pair?',
+    cards: ['KS', 'JS', 'QS', 'KH'],
+    right: {'KS', 'QS'},
+    why: 'With a bid of 20, your pair would bring it down to 16.',
+  ),
+];
+
+class LearnScreen extends StatefulWidget {
+  const LearnScreen({super.key});
+
+  @override
+  State<LearnScreen> createState() => _LearnScreenState();
+}
+
+class _LearnScreenState extends State<LearnScreen> {
+  int _index = 0;
+  final _found = <String>{};
+  String? _wrong;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(
+        _index < lessons.length
+            ? 'Lesson ${_index + 1} of ${lessons.length}'
+            : 'Rules',
+      ),
+      actions: [
+        if (_index < lessons.length)
+          TextButton(
+            onPressed: () => setState(() => _index = lessons.length),
+            child: const Text('All rules'),
+          ),
+      ],
+    ),
+    body: SafeArea(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: _index < lessons.length
+              ? _lesson(lessons[_index])
+              : const RulesList(),
+        ),
+      ),
+    ),
+  );
+
+  void _tap(Lesson l, String code) => setState(() {
+    if (l.right.contains(code)) {
+      _found.add(code);
+      _wrong = null;
+    } else {
+      _wrong = code;
+    }
+  });
+
+  Widget _lesson(Lesson l) {
+    final done = _found.length == l.right.length;
+    return SingleChildScrollView(
+      key: ValueKey(_index),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l.title,
+            style: const TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              color: Palette.us,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(l.text, style: const TextStyle(fontSize: 17, height: 1.5)),
+          const SizedBox(height: 28),
+          if (l.table.isNotEmpty) ...[
+            const Text('On the table', style: TextStyle(color: Palette.soft)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final code in l.table)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: CardView(PlayingCard.parse(code), width: 54),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
+          ],
+          Text(
+            l.question,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final code in l.cards)
+                Semantics(
+                  button: true,
+                  child: GestureDetector(
+                    onTap: done ? null : () => _tap(l, code),
+                    child: CardView(
+                      PlayingCard.parse(code),
+                      width: 66,
+                      highlight: _found.contains(code) ? Palette.us : null,
+                      dimmed: code == _wrong,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              done
+                  ? 'Right. ${l.why}'
+                  : _wrong != null
+                  ? 'Not that one. Try another card.'
+                  : _found.isNotEmpty
+                  ? 'Right. Find the other one.'
+                  : '',
+              style: TextStyle(
+                fontSize: 16,
+                height: 1.4,
+                color: _wrong == null ? Palette.us : Palette.them,
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          if (done)
+            FilledButton(
+              onPressed: () {
+                if (_index == lessons.length - 1) {
+                  Navigator.of(context).pop();
+                } else {
+                  setState(() {
+                    _index++;
+                    _found.clear();
+                    _wrong = null;
+                  });
+                }
+              },
+              child: Text(
+                _index == lessons.length - 1 ? 'Done' : 'Next lesson',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+const _rules = [
+  (
+    'Teams and cards',
+    'Four players, partners opposite. 32 cards, ranked J 9 A 10 K Q 8 7 in '
+        'every suit. J is 3 points, 9 is 2, A and 10 are 1. 28 points in all.',
+  ),
+  (
+    'Bidding',
+    "Everyone gets four cards. The player on the dealer's right speaks "
+        'first. Bids run from 16 to 28. The holder of the bid can match a '
+        'raise; the challenger must then go higher or pass. If all four pass, '
+        'the cards are dealt again.',
+  ),
+  (
+    'Trump',
+    'The winning bidder hides one card face down. Its suit is trump. The '
+        'bidder cannot play that card until trump is opened.',
+  ),
+  (
+    'Double and redouble',
+    'Before the last four cards are dealt, a defender may double the stake '
+        'from 1 to 2. The bidding side may then redouble it to 4.',
+  ),
+  (
+    'Redeals',
+    'The hand is dealt again if one player holds all four Jacks, or if the '
+        'defenders have no trumps at all.',
+  ),
+  (
+    'Playing',
+    "The player on the dealer's right leads. Follow suit if you can. The "
+        'highest card of the suit led wins, unless a trump is played after '
+        'trump is open. The winner leads the next trick.',
+  ),
+  (
+    'Opening trump',
+    "If you can't follow suit you may open trump, or simply play another "
+        'card. If you open it you must play a trump if you have one. Trump '
+        'cards played earlier in the trick do not count as trumps.',
+  ),
+  (
+    'If nobody opens it',
+    "The hidden card opens by itself when it is the bidder's last card.",
+  ),
+  (
+    'Pair',
+    'King and Queen of trump in one hand count once trump is open and that '
+        'side wins a trick, if neither has been played. Bidders with the pair '
+        'need 4 fewer, but at least 16. Against the pair they need 4 more, '
+        'but at most 28. The game declares it for you.',
+  ),
+  (
+    'Scoring',
+    'Only the bidding team scores: plus the stake if they reach the bid, '
+        'minus the stake if they miss. A team wins the match at +6 and loses '
+        'it at −6 (±3 in a quick match).',
+  ),
+  (
+    'Why 29?',
+    'Some tables give 1 extra point for the last trick, making 29. Most '
+        'players leave it out, and so does this game.',
+  ),
+];
+
+class RulesList extends StatelessWidget {
+  const RulesList({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+    children: [
+      for (final (title, text) in _rules) ...[
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Palette.us,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(text, style: const TextStyle(fontSize: 16, height: 1.5)),
+        const SizedBox(height: 18),
+      ],
+    ],
+  );
+}
