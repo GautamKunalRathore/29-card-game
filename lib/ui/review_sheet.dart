@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../controller.dart';
 import '../engine/game.dart';
 import 'card_view.dart';
+import 'score_board.dart';
 import 'theme.dart';
 
-/// Every finished trick of the hand, newest first while playing.
+/// Every finished round of the hand, newest first while playing.
 class ReviewSheet extends StatelessWidget {
   const ReviewSheet({super.key, required this.game});
   final Game game;
@@ -16,14 +17,15 @@ class ReviewSheet extends StatelessWidget {
     final tricks = [
       for (final (i, t) in game.tricks.indexed) (number: i + 1, plays: t),
     ];
-    final ordered = game.tricksDone == 8 ? tricks : tricks.reversed;
+    final over = game.actor < 0;
+    final ordered = over ? tricks : tricks.reversed;
     return SafeArea(
       child: ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
           Text(
-            game.tricksDone == 8 ? 'Every card of this hand' : 'Tricks so far',
+            over ? 'Every card of this hand' : 'Rounds so far',
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
@@ -35,6 +37,26 @@ class ReviewSheet extends StatelessWidget {
             const SizedBox(height: 16),
             _row(t.number, t.plays, look),
           ],
+          if (over && game.hands.any((h) => h.isNotEmpty)) ...[
+            const SizedBox(height: 24),
+            const Text(
+              'Not played',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            for (var seat = 0; seat < 4; seat++) ...[
+              const SizedBox(height: 12),
+              Text(seatName(seat), style: TextStyle(color: look.soft)),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  for (final card in game.hands[seat])
+                    CardView(card, width: 42),
+                ],
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -42,9 +64,7 @@ class ReviewSheet extends StatelessWidget {
 
   Widget _row(int number, List<Play> plays, Look look) {
     final winner = game.winning(plays).seat;
-    final points =
-        plays.fold(0, (s, p) => s + p.card.points) +
-        (number == 8 && game.rules.lastTrickPoint ? 1 : 0);
+    final points = roundPoints(game, number - 1);
     return Row(
       children: [
         SizedBox(

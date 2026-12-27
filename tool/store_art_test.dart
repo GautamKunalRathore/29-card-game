@@ -52,11 +52,10 @@ Game reach(bool Function(Game) stop) {
     final r = Random(seed);
     final ai = Ai(Difficulty.medium, r);
     final g = Game(random: r);
-    while (g.actor >= 0) {
+    while (g.phase != Phase.matchOver) {
       if (stop(g)) return g;
-      ai.act(g);
+      g.actor < 0 ? g.nextHand() : ai.act(g);
     }
-    if (stop(g)) return g;
   }
 }
 
@@ -207,17 +206,23 @@ void main() {
     'cards': p.cards.name,
     'backStyle': p.back.name,
   };
+  // Far enough into a match for the score cards to show something.
+  bool scored(Game g) => g.scores[0] > 1 && g.scores[1] < 0;
   bool midTrick(Game g) =>
       g.actor == 0 &&
       g.phase == Phase.playing &&
-      g.tricksDone == 2 &&
+      scored(g) &&
+      g.tricksDone == 3 &&
       g.trick.length == 3 &&
       g.legalCards.length > 1;
 
   screen('1_play', (s) => table(s, (g) => midTrick(g) && g.bidder == 2));
   screen(
     '2_palace',
-    (s) => table(s, (g) => g.actor == 0 && g.canReveal && g.tricksDone == 1),
+    (s) => table(
+      s,
+      (g) => scored(g) && g.actor == 0 && g.canReveal && g.tricksDone > 1,
+    ),
     settings: look(LookPreset.palace),
   );
   screen(
@@ -229,7 +234,8 @@ void main() {
     '4_bidding',
     (s) => table(
       s,
-      (g) => g.actor == 0 && g.phase == Phase.bidding && g.bid >= 17,
+      (g) =>
+          scored(g) && g.actor == 0 && g.phase == Phase.bidding && g.bid >= 17,
     ),
     settings: look(LookPreset.heirloom),
   );

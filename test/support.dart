@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twentynine/audio.dart';
 import 'package:twentynine/controller.dart';
+import 'package:twentynine/engine/cards.dart';
 import 'package:twentynine/store.dart';
 import 'package:twentynine/ui/card_view.dart';
 import 'package:twentynine/ui/home_screen.dart';
@@ -78,12 +79,15 @@ Future<void> playUntil(
       if (f.evaluate().isNotEmpty) target = f;
     }
     if (target == null) {
+      final trump = find.byKey(const ValueKey(Suit.hearts));
       final bid = find.textContaining(RegExp(r'^Bid 1[678]$'));
       final buttons = find.descendant(
         of: find.byType(FilledButton),
         matching: bid,
       );
-      if (buttons.evaluate().isNotEmpty) {
+      if (trump.evaluate().isNotEmpty) {
+        target = trump;
+      } else if (buttons.evaluate().isNotEmpty) {
         target = buttons;
       } else if (find
           .widgetWithText(OutlinedButton, 'Pass')
@@ -94,11 +98,22 @@ Future<void> playUntil(
         final cards = find.byWidgetPredicate(
           (w) => w is GestureDetector && w.onTap != null && w.child is CardView,
         );
-        if (cards.evaluate().isNotEmpty) target = cards.last;
+        if (cards.evaluate().isNotEmpty) {
+          // The next card may cover all but its left edge.
+          await tester.tapAt(
+            tester.getTopLeft(cards.last) + const Offset(12, 24),
+          );
+        }
       }
     }
     if (target != null) await tester.tap(target.first, warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 400));
   }
-  fail('Never saw "$until"');
+  final shown = find.byType(Text).evaluate().map((e) {
+    final text = e.widget as Text;
+    return text.data ?? text.textSpan?.toPlainText();
+  });
+  fail('Never saw "$until", only ${shown.join(' | ')}');
 }
+
+ThemeData buildThemeForTest() => buildTheme(Look.of(TableTheme.night));

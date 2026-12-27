@@ -224,13 +224,21 @@ class Store extends ChangeNotifier {
     doubling: _flag('ruleDoubling', fallback: true),
     dealerMustBid: _flag('ruleDealer', fallback: false),
     lastTrickPoint: _flag('ruleLastTrick', fallback: false),
+    seventh: _flag('ruleSeventh', fallback: true),
+    single: _flag('ruleSingle', fallback: true),
+    highBids: _flag('ruleHighBids', fallback: false),
+    halfPenalty: _flag('ruleHalf', fallback: false),
   );
   set rules(Rules r) {
     _prefs
       ..setBool('rulePair', r.pair)
       ..setBool('ruleDoubling', r.doubling)
       ..setBool('ruleDealer', r.dealerMustBid)
-      ..setBool('ruleLastTrick', r.lastTrickPoint);
+      ..setBool('ruleLastTrick', r.lastTrickPoint)
+      ..setBool('ruleSeventh', r.seventh)
+      ..setBool('ruleSingle', r.single)
+      ..setBool('ruleHighBids', r.highBids)
+      ..setBool('ruleHalf', r.halfPenalty);
     notifyListeners();
   }
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio.dart';
 import '../engine/ai.dart';
+import '../engine/game.dart';
 import '../store.dart';
 import 'style_screen.dart';
 import 'theme.dart';
@@ -78,6 +79,18 @@ class RuleSwitches extends StatelessWidget {
     return Column(
       children: [
         _switch(
+          '7th card trump',
+          'The bidder may let their 7th card decide',
+          r.seventh,
+          (v) => store.rules = r.copyWith(seventh: v),
+        ),
+        _switch(
+          'Single hand',
+          'Play alone without trump for 3 points',
+          r.single,
+          (v) => store.rules = r.copyWith(single: v),
+        ),
+        _switch(
           'King and Queen pair',
           'Moves the target by 4',
           r.pair,
@@ -96,10 +109,22 @@ class RuleSwitches extends StatelessWidget {
           (v) => store.rules = r.copyWith(dealerMustBid: v),
         ),
         _switch(
-          'Last trick point',
+          'Last round point',
           '1 extra point, so bids go up to 29',
           r.lastTrickPoint,
           (v) => store.rules = r.copyWith(lastTrickPoint: v),
+        ),
+        _switch(
+          'High bids count double',
+          'Bids of ${Rules.highBid} or more start at 2 points',
+          r.highBids,
+          (v) => store.rules = r.copyWith(highBids: v),
+        ),
+        _switch(
+          'Heavy loss',
+          'Taking less than half the bid costs double',
+          r.halfPenalty,
+          (v) => store.rules = r.copyWith(halfPenalty: v),
         ),
       ],
     );

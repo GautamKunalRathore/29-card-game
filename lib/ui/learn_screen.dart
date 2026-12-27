@@ -29,7 +29,7 @@ const lessons = [
         '29 uses 32 cards, 7 to Ace. In every suit the order is '
         'J, 9, A, 10, K, Q, 8, 7. The Jack is worth 3 points, the 9 is 2, '
         'the Ace and 10 are 1 each. The rest are worth nothing.',
-    question: 'All four played spades. Which card wins the trick?',
+    question: 'All four played spades. Which card wins the round?',
     cards: ['AS', '9S', 'KS', '10S'],
     right: {'9S'},
     why: 'With no Jack around, the 9 beats the Ace, 10 and King.',
@@ -50,13 +50,13 @@ const lessons = [
     text:
         'After four cards, players bid how many of the 28 points their team '
         'will take, from 16 up. If someone raises you, match them to keep the '
-        'bid. The winner hides one card face down: its suit is trump.',
+        'bid. The winner picks a trump suit in secret and keeps every card.',
     question: 'You won the bid. Which suit makes the best trump?',
     cards: ['JC', '9C', '7H', 'QD'],
     right: {'JC', '9C'},
     why:
-        'Clubs: you hold the two strongest. Hide the lower one, '
-        'and it comes back to you when trump is opened.',
+        'Clubs: you hold the two strongest. With weak cards, let your 7th '
+        'card decide instead. It lies face down until trump is opened.',
   ),
   Lesson(
     title: 'Opening trump',
@@ -74,12 +74,25 @@ const lessons = [
     title: 'The pair',
     text:
         'King and Queen of trump in one hand are a pair. It counts once trump '
-        'is open and that side wins a trick. The bidders then need 4 points '
+        'is open and that side wins a round. The bidders then need 4 points '
         'fewer (never below 16). If defenders have it, bidders need 4 more.',
     question: 'Trump is spades. Which two cards are the pair?',
     cards: ['KS', 'JS', 'QS', 'KH'],
     right: {'KS', 'QS'},
     why: 'With a bid of 20, your pair would bring it down to 16.',
+  ),
+  Lesson(
+    title: 'Playing single',
+    text:
+        'Once all cards are dealt, anyone with at least one card that could '
+        'lose may play single. Partner puts their cards down, there is no '
+        'trump, and you must win all 8 rounds. It wins or costs 3 points.',
+    question: 'You play single. Which card is your weak one?',
+    cards: ['JS', '9S', '8D', 'JH'],
+    right: {'8D'},
+    why:
+        'Any higher diamond beats it. Lead your safe cards first and hope '
+        'the others throw their diamonds away.',
   ),
 ];
 
@@ -247,8 +260,15 @@ const _rules = [
   ),
   (
     'Trump',
-    'The winning bidder hides one card face down. Its suit is trump. The '
-        'bidder cannot play that card until trump is opened.',
+    'The winning bidder picks a suit in secret. No card is put away, and '
+        'only the bidder knows the suit until trump is opened.',
+  ),
+  (
+    '7th card',
+    'With weak cards, or after a bluff, the bidder can let their 7th card '
+        'decide: the third card of the second deal. It lies face down, only '
+        'the bidder may look at it, and it cannot be played until trump is '
+        'opened. Then it goes back to their hand.',
   ),
   (
     'Double and redouble',
@@ -264,35 +284,48 @@ const _rules = [
     'Playing',
     "The player on the dealer's right leads. Follow suit if you can. The "
         'highest card of the suit led wins, unless a trump is played after '
-        'trump is open. The winner leads the next trick.',
+        'trump is open. The winner leads the next round.',
   ),
   (
     'Opening trump',
     "If you can't follow suit you may open trump, or simply play another "
         'card. If you open it you must play a trump if you have one. Trump '
-        'cards played earlier in the trick do not count as trumps.',
+        'cards played earlier in the round do not count as trumps.',
   ),
   (
     'If nobody opens it',
-    "The hidden card opens by itself when it is the bidder's last card.",
+    'If trump is still closed after 8 rounds, the hand is cancelled and '
+        "nobody scores. A 7th card opens by itself when it is the bidder's "
+        'last card.',
+  ),
+  (
+    'Single hand',
+    'Before the first card is led, anyone may play single if at least one of '
+        'their cards could lose. You are asked when you hold a Jack. Partner '
+        'puts their cards down, there is no trump and no doubling, and the '
+        'single player leads. Winning all 8 rounds gives 3 points. The first '
+        'lost round ends the hand and costs 3.',
   ),
   (
     'Pair',
     'King and Queen of trump in one hand count once trump is open and that '
-        'side wins a trick, if neither has been played. Bidders with the pair '
+        'side wins a round, if neither has been played. Bidders with the pair '
         'need 4 fewer, but at least 16. Against the pair they need 4 more, '
         'but at most 28. The game declares it for you.',
   ),
   (
     'Scoring',
     'Only the bidding team scores: plus the stake if they reach the bid, '
-        'minus the stake if they miss. A team wins the match at +6 and loses '
-        'it at −6 (±3 in a quick match).',
+        'minus the stake if they miss. Points won are red hearts on your '
+        'score card, points lost are black spades. Six hearts win the match, '
+        'six spades lose it (three in a quick match).',
   ),
   (
     'House rules',
-    'Tables differ, so you can switch off the pair or doubling, make the '
-        'dealer bid 16 when everyone passes, and add the last trick point. '
+    'Tables differ, so you can switch off the 7th card, single hands, the '
+        'pair or doubling, and make the dealer bid 16 when everyone passes. '
+        'You can also add the last round point, let bids of 21 or more count '
+        'double, or double the loss for taking less than half the bid. '
         'Choose them when you start a new match.',
   ),
   (
@@ -303,7 +336,7 @@ const _rules = [
   ),
   (
     'Why 29?',
-    'Some tables give 1 extra point for the last trick, making 29. Turn it '
+    'Some tables give 1 extra point for the last round, making 29. Turn it '
         'on under House rules if you play that way.',
   ),
 ];

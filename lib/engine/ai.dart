@@ -28,6 +28,9 @@ enum RiskStyle {
   int get _overPartner => const [5, 3, 2][index];
   double get _doubleBelow => const [0.05, 0.12, 0.22][index];
   double get _redoubleAbove => const [0.93, 0.85, 0.72][index];
+
+  /// Chance of winning every trick needed to play alone.
+  double get _singleAbove => const [0.8, 0.65, 0.55][index];
 }
 
 /// Computer player.
@@ -55,12 +58,8 @@ class Ai {
       case Phase.bidding:
         _bid(g);
       case Phase.chooseTrump:
-        final suit = _bestSuit(g, g.actor).$1;
-        g.chooseTrump(
-          g.hands[g.actor]
-              .where((c) => c.suit == suit)
-              .reduce((a, b) => a.strength < b.strength ? a : b),
-        );
+        final suit = _bestTrump(g, g.actor).$1;
+        suit == null ? g.chooseSeventh() : g.chooseTrump(suit);
       case Phase.doubling:
         g.answerDouble(
           level != Difficulty.easy && _makeChance(g) < style._doubleBelow,
@@ -69,6 +68,8 @@ class Ai {
         g.answerRedouble(
           level != Difficulty.easy && _makeChance(g) > style._redoubleAbove,
         );
+      case Phase.single:
+        g.answerSingle(_wouldPlaySingle(g));
       case Phase.playing:
         final move = _choosePlay(g);
         move == null ? g.revealTrump() : g.play(move);
@@ -81,7 +82,7 @@ class Ai {
 
   void _bid(Game g) {
     final me = g.actor;
-    final limit = _bestSuit(g, me).$2;
+    final limit = _bestTrump(g, me).$2;
     if (g.canMatch) {
       final againstPartner = teamOf(g.challenger) == teamOf(me);
       !againstPartner && limit >= g.bid ? g.matchBid() : g.pass();
@@ -98,26 +99,35 @@ class Ai {
     limit >= need ? g.placeBid(low) : g.pass();
   }
 
-  /// Best trump suit for [me] and the highest bid it is worth.
-  (Suit, int) _bestSuit(Game g, int me) {
-    final suits = {for (final c in g.hands[me]) c.suit};
-    const samples = 40;
-    var best = suits.first, bestMean = -1.0, limit = 0;
-    for (final suit in suits) {
-      final results = <int>[];
-      for (var i = 0; i < samples; i++) {
-        final sim = _fullDeal(g, me)
+  /// Best trump for [me] and the highest bid it is worth. Null stands for
+  /// leaving it to the seventh card.
+  (Suit?, int) _bestTrump(Game g, int me) {
+    final choices = <Suit?>{
+      for (final c in g.hands[me]) c.suit,
+      if (g.rules.seventh) null,
+    };
+    const samples = 60;
+    // Every choice is tried on the same deals, so luck cannot decide.
+    final deals = [
+      for (var i = 0; i < samples; i++)
+        _fullDeal(g, me)
           ..bidder = me
           ..bid = max(g.bid, Game.minBid)
-          ..goal = max(g.bid, Game.minBid);
-        _setTrump(sim, suit);
+          ..goal = max(g.bid, Game.minBid),
+    ];
+    var best = choices.first, bestTotal = -1, limit = 0;
+    for (final suit in choices) {
+      final results = <int>[];
+      for (final deal in deals) {
+        final sim = deal.copy(_random)..trump = suit;
+        if (suit == null) _hideSeventh(sim);
         _rollout(sim);
         results.add(sim.points[teamOf(me)]);
       }
-      results.sort();
-      final mean = results.reduce((a, b) => a + b) / samples;
-      if (mean > bestMean) {
-        bestMean = mean;
+      final total = results.reduce((a, b) => a + b);
+      if (total > bestTotal) {
+        results.sort();
+        bestTotal = total;
         best = suit;
         limit = results[(samples * style._quantile).floor()];
       }
@@ -129,13 +139,30 @@ class Ai {
   double _makeChance(Game g) {
     const samples = 50;
     final me = g.actor;
-    var made = 0;
+    var made = 0, counted = 0;
     for (var i = 0; i < samples; i++) {
       final sim = _fullDeal(g, me);
+      if (sim.seventh) _hideSeventh(sim);
       _rollout(sim);
-      if (sim.points[teamOf(sim.bidder)] >= sim.goal) made++;
+      if (sim.phase == Phase.voided) continue;
+      counted++;
+      if (sim.history.last.made) made++;
     }
-    return made / samples;
+    return counted == 0 ? 0.5 : made / counted;
+  }
+
+  bool _wouldPlaySingle(Game g) {
+    final me = g.actor;
+    if (level == Difficulty.easy || !g.hasWeakCard(me)) return false;
+    if (g.sureTricks(me) < 3) return false;
+    const samples = 60;
+    var won = 0;
+    for (var i = 0; i < samples; i++) {
+      final sim = imagine(g, me)..answerSingle(true);
+      _rollout(sim);
+      if (sim.history.last.made) won++;
+    }
+    return won / samples > style._singleAbove;
   }
 
   /// [g] as [me] sees it, hidden cards shuffled and all eight cards dealt.
@@ -151,22 +178,24 @@ class Ai {
       ..actor = nextSeat(g.dealer);
   }
 
-  void _setTrump(Game sim, Suit suit) {
-    final hand = sim.hands[sim.bidder];
-    final card = hand
-        .where((c) => c.suit == suit)
-        .reduce((a, b) => a.strength < b.strength ? a : b);
-    hand.remove(card);
+  /// Lays the bidder's seventh card face down after a [_fullDeal].
+  void _hideSeventh(Game sim) {
+    final card = sim.hands[sim.bidder].removeAt(6);
     sim
       ..indicator = card
-      ..trump = suit;
+      ..trump = card.suit;
   }
 
-  /// The suit the bidder would have picked from their first [count] cards.
-  Suit _likelyTrump(Game sim, int count) {
+  /// The suit the bidder probably picked, given the cards [sim] gives them
+  /// and those they have played.
+  Suit _likelyTrump(Game sim) {
     final weight = [0, 0, 0, 0];
-    for (final c in sim.hands[sim.bidder].take(count)) {
-      weight[c.suit.index] += 3 + c.points * 2;
+    void count(PlayingCard c) => weight[c.suit.index] += 3 + c.points * 2;
+    sim.hands[sim.bidder].forEach(count);
+    for (final trick in [...sim.tricks, sim.trick]) {
+      for (final p in trick) {
+        if (p.seat == sim.bidder) count(p.card);
+      }
     }
     return Suit.values[weight.indexOf(weight.reduce(max))];
   }
@@ -189,11 +218,17 @@ class Ai {
       known |= fixed.bit;
       need[g.bidder]--;
     }
-    if (trumpHidden) need[g.bidder]++;
     final pool = [
       for (final c in PlayingCard.deck)
         if (known & c.bit == 0) c,
     ];
+    if (trumpHidden && g.indicator != null) {
+      // A face-down seventh card could be any card not seen yet.
+      final card = pool.removeAt(_random.nextInt(pool.length));
+      sim
+        ..indicator = card
+        ..trump = card.suit;
+    }
 
     for (var attempt = 0; ; attempt++) {
       final dealt = _assign(pool, need, attempt < 12 ? g.voids : null);
@@ -205,12 +240,7 @@ class Ai {
       sim.stock = dealt[4];
       break;
     }
-    if (trumpHidden) {
-      sim
-        ..indicator = null
-        ..trump = null;
-      _setTrump(sim, _likelyTrump(sim, 8));
-    }
+    if (trumpHidden && g.indicator == null) sim.trump = _likelyTrump(sim);
     return sim;
   }
 
@@ -285,9 +315,10 @@ class Ai {
   }
 
   double _value(Game sim, int team) {
-    final mine = sim.points[teamOf(sim.bidder)];
-    final v = (mine >= sim.goal ? 1.0 : -1.0) + (mine - sim.goal) * 0.03;
-    return team == teamOf(sim.bidder) ? v : -v;
+    if (sim.phase == Phase.voided) return 0;
+    final hand = sim.history.last;
+    final v = (hand.made ? 1.0 : -1.0) + (hand.points - hand.goal) * 0.03;
+    return team == teamOf(hand.bidder) ? v : -v;
   }
 
   void _rollout(Game sim) {
@@ -301,6 +332,7 @@ class Ai {
   PlayingCard? _instinct(Game g) {
     final me = g.actor;
     final legal = g.legalCards;
+    if (g.soloist >= 0) return _instinctSingle(g, legal);
     if (g.trick.isEmpty) return _lead(g, legal);
 
     final best = g.winning(g.trick);
@@ -339,6 +371,23 @@ class Ai {
     );
   }
 
+  /// Alone against two: every trick counts and points do not matter.
+  PlayingCard _instinctSingle(Game g, List<PlayingCard> legal) {
+    final me = g.actor;
+    if (me == g.soloist) {
+      // Safe cards first, so that the others have to throw something away.
+      return _pick(legal, (c) {
+        final length = legal.where((x) => x.suit == c.suit).length;
+        return length * 2 + c.strength - 50 * _higherUnseen(g, me, c);
+      });
+    }
+    final winners = [
+      for (final c in legal)
+        if (g.winning([...g.trick, Play(me, c, false)]).seat == me) c,
+    ];
+    return _pick(winners.isEmpty ? legal : winners, (c) => -c.strength);
+  }
+
   PlayingCard _lead(Game g, List<PlayingCard> legal) {
     final bosses = [
       for (final c in legal)
@@ -357,14 +406,21 @@ class Ai {
       (g.trumpOpen || me == g.bidder) && c.suit == g.trump ? 8 : 0;
 
   /// True if no card that could still beat [card] in its suit is unseen.
-  bool _isBoss(Game g, int me, PlayingCard card) {
+  bool _isBoss(Game g, int me, PlayingCard card) =>
+      _higherUnseen(g, me, card) == 0;
+
+  /// How many cards that [me] cannot see would beat [card] in its suit.
+  int _higherUnseen(Game g, int me, PlayingCard card) {
+    var unseen = 0;
     for (var s = card.strength + 1; s < 8; s++) {
       final higher = PlayingCard.of(card.suit, s);
-      if (g.playedMask & higher.bit == 0 && !g.hands[me].contains(higher)) {
-        return false;
+      if (g.playedMask & higher.bit == 0 &&
+          !g.hands[me].contains(higher) &&
+          !(me == g.bidder && g.indicator == higher)) {
+        unseen++;
       }
     }
-    return true;
+    return unseen;
   }
 
   static PlayingCard _pick(

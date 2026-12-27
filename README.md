@@ -13,19 +13,23 @@ The Indian card game 29 for Android. Offline, free, no ads, no tracking. You and
 - Card sounds and quiet background music, each with its own volume, and a mute button at the table
 - Choose a careful, balanced or bold partner. Partner always plays at full strength; difficulty only changes your opponents
 - Hints, and a look at every card after each hand
-- House rules: pair, doubling, dealer must bid, last trick point
+- The score is kept on cards, as at a real table: red hearts for points won, black spades for points lost
+- See who took every round and what it was worth
+- House rules: 7th card trump, single hand, pair, doubling, dealer must bid, last round point, high bids count double, heavy loss
 
 ## Rules used
 
-Regional rules differ. These are the defaults; four of them can be changed under House rules:
+Regional rules differ. These are the defaults; eight points can be changed under House rules:
 
-- 32 cards ranked J 9 A 10 K Q 8 7, worth 28 points. No extra point for the last trick.
+- 32 cards ranked J 9 A 10 K Q 8 7, worth 28 points. No extra point for the last round.
 - Bids from 16 to 28 on the first four cards. The holder can match a raise. If all pass, the hand is redealt.
-- The bidder hides one card face down as trump. A player who can't follow suit may open it, and must then play a trump if able.
+- The bidder picks a trump suit in secret and keeps all eight cards. Or they let their 7th card decide: it lies face down after the second deal and returns to their hand when trump is opened.
+- A player who can't follow suit may open trump, and must then play a trump if able. If nobody opens it in eight rounds, the hand is cancelled.
 - Double (2 points) and redouble (4 points) before the second deal.
+- Single hand: before the first lead, anyone with at least one card that could lose may play alone, without trump or doubling. Their partner sits out and they lead. All eight rounds win 3 points, the first lost round costs 3.
 - King and Queen of trump: 4 points fewer for bidders (minimum 16), 4 more against them (maximum 28).
 - Redeal if one player holds four Jacks or the defenders have no trumps.
-- Only the bidding team scores. The match ends at +6 or −6 (or ±3).
+- Only the bidding team, or the single player's, scores. The match ends at +6 or −6 (or ±3).
 
 ## Code
 

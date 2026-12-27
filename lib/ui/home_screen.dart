@@ -8,6 +8,7 @@ import '../engine/game.dart';
 import '../store.dart';
 import 'card_view.dart';
 import 'learn_screen.dart';
+import 'score_board.dart';
 import 'settings_screen.dart';
 import 'style_screen.dart';
 import 'table_screen.dart';
@@ -148,7 +149,6 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 /// Scores are shown the way players say them: +3, 0, −2.
-String signed(int n) => n > 0 ? '+$n' : (n < 0 ? '−${-n}' : '0');
 
 class _Fan extends StatelessWidget {
   const _Fan();

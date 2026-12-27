@@ -31,7 +31,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deal the cards'));
     await tester.pump();
-    await playUntil(tester, 'Tricks');
+    await playUntil(tester, 'Rounds');
     final saved = store.loadMatch()!;
 
     await tester.binding.handlePopRoute();
@@ -74,17 +74,15 @@ void main() {
     await tester.tap(find.text('Hint'));
     await tester.pump();
     await tester.pump();
-    expect(find.textContaining('Hint: make'), findsOneWidget);
+    expect(find.textContaining(RegExp('Hint: (make|take)')), findsOneWidget);
 
-    final card = find.byWidgetPredicate(
-      (w) => w is GestureDetector && w.onTap != null && w.child is CardView,
-    );
-    await tester.tap(card.first);
+    final clubs = find.byKey(const ValueKey(Suit.clubs));
+    await tester.tap(clubs);
     await tester.pump(const Duration(milliseconds: 300));
     expect(g.phase, Phase.chooseTrump);
-    await tester.tap(card.first);
+    await tester.tap(clubs);
     await tester.pump();
-    expect(g.indicator, isNotNull);
+    expect((g.trump, g.hands[0].length), (Suit.clubs, 4));
 
     store.tapTwice = false;
     await playUntil(tester, 'See every card', orStopAt: 'Deal again');
@@ -228,7 +226,11 @@ void main() {
       app(
         store,
         home: TableScreen(
-          game: Game(target: 3, random: Random(3)),
+          game: Game(
+            target: 3,
+            random: Random(3),
+            rules: const Rules(single: false),
+          ),
           store: store,
           think: thinkInline,
           audio: audio,
@@ -239,7 +241,7 @@ void main() {
     expect(audio.owners, hasLength(1));
     await playUntil(tester, 'the match');
     int count(Sfx s) => audio.heard.where((x) => x == s).length;
-    // Eight tricks of four cards, and one card hidden, in each played hand.
+    // Eight rounds of four cards, and trump chosen once, in each played hand.
     final hands = count(Sfx.gather) ~/ 8;
     expect(hands, greaterThan(0));
     expect(count(Sfx.gather), hands * 8);
@@ -289,14 +291,14 @@ void main() {
     await tester.ensureVisible(find.text('House rules'));
     await tester.tap(find.text('House rules'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Last trick point'));
+    await tester.ensureVisible(find.text('Last round point'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Last trick point'));
+    await tester.tap(find.text('Last round point'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Deal the cards'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deal the cards'));
-    await playUntil(tester, 'Tricks', orStopAt: 'Deal again');
+    await playUntil(tester, 'Rounds', orStopAt: 'Deal again');
     expect(store.loadMatch()!.maxBid, 29);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

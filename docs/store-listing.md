@@ -14,11 +14,19 @@ Pick a careful, balanced or bold partner. Whichever you choose, your partner alw
 FAIR CARDS YOU CAN CHECK
 Every deal is a plain random shuffle, and the computer players never see your cards. After each hand you can look at every card that was played.
 
+PLAYED THE WAY YOU KNOW IT
+• Choose trump in secret, or let your 7th card decide
+• Play single: alone, no trump, all 8 rounds for 3 points
+• The score is kept on cards: red hearts when you win, black spades when you lose
+• See at a glance who took each round and how many points
+
 YOUR HOUSE RULES, FREE
+• 7th card trump and single hands on or off
 • King and Queen pair on or off
 • Double and redouble on or off
 • Dealer must bid 16 when everyone passes
-• Last trick point, for bids up to 29
+• Last round point, for bids up to 29
+• Double for bids of 21 and up, or for losing heavily
 
 MAKE THE TABLE YOURS
 • Six ready-made looks: Club, Palace, Midnight, Heirloom, Monsoon and Easy read
@@ -31,7 +39,7 @@ SOUNDS LIKE A REAL TABLE
 • Three quiet background tracks, with separate volumes and a mute button
 
 LEARN AS YOU PLAY
-• Five short lessons teach the game from scratch
+• Six short lessons teach the game from scratch
 • Tap Hint when you are not sure what to play
 • Easy, Medium and Hard opponents
 

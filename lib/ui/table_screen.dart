@@ -11,9 +11,9 @@ import '../store.dart';
 import 'card_back.dart';
 import 'card_view.dart';
 import 'celebration.dart';
-import 'home_screen.dart';
 import 'learn_screen.dart';
 import 'review_sheet.dart';
+import 'score_board.dart';
 import 'settings_screen.dart';
 import 'style_screen.dart';
 import 'theme.dart';
@@ -207,36 +207,27 @@ class _TableScreenState extends State<TableScreen> {
       ? _HandOver(controller: controller, onHome: _leave, onReview: _review)
       : _Felt(controller: controller);
 
-  Widget get _actions => _ActionArea(controller: controller, onTricks: _review);
+  Widget get _actions => _ActionArea(controller: controller, onRounds: _review);
 
   Widget _tall(BoxConstraints box) {
     final g = controller.game;
+    // Short phones leave the round-by-round tally to the Rounds button.
+    final roomy = box.maxHeight > 700;
     return Column(
       children: [
         Row(
           children: [
             _back,
             Expanded(
-              child: InkWell(
-                onTap: _scores,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    children: [
-                      _Score(game: g, team: 0),
-                      const SizedBox(width: 20),
-                      _Score(game: g, team: 1),
-                    ],
-                  ),
-                ),
-              ),
+              child: Center(child: ContractLine(game: g)),
             ),
             _quick,
           ],
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: _ContractBar(game: g),
+        SizedBox(
+          height: roomy ? 166 : 96,
+          width: min(box.maxWidth - 16, 330),
+          child: _board(tally: roomy, contract: false),
         ),
         Expanded(child: _middle),
         if (!controller.handFinished) ...[
@@ -254,210 +245,64 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
+  Widget _board({bool tally = true, bool contract = true}) => ScoreBoard(
+    game: controller.game,
+    onScores: _scores,
+    onRounds: _review,
+    tally: tally,
+    contract: contract,
+  );
+
+  /// Sideways the table is on the left, the score and buttons on the right.
   Widget _wide(BoxConstraints box) {
-    final g = controller.game;
-    final side = (box.maxWidth * 0.36).clamp(200.0, 380.0);
+    final rail = (box.maxWidth * 0.31).clamp(212.0, 380.0);
     final cardWidth = (box.maxHeight * 0.34 / CardView.ratio).clamp(
       56.0,
       150.0,
     );
-    return Column(
+    return Row(
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Row(
+        Expanded(
+          child: Column(
             children: [
-              _back,
-              InkWell(
-                onTap: _scores,
-                child: Row(
-                  children: [
-                    _Score(game: g, team: 0),
-                    const SizedBox(width: 18),
-                    _Score(game: g, team: 1),
-                    const SizedBox(width: 18),
-                  ],
-                ),
-              ),
-              Expanded(child: _ContractBar(game: g)),
-              _quick,
+              Expanded(child: _middle),
+              if (!controller.handFinished)
+                _Hand(controller: controller, cardWidth: cardWidth),
+              const SizedBox(height: 6),
             ],
           ),
         ),
-        Expanded(child: _middle),
-        if (!controller.handFinished)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: _Hand(controller: controller, cardWidth: cardWidth),
-              ),
-              SizedBox(
-                width: side,
-                height: _Hand.heightFor(cardWidth),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: SizedBox(width: side, child: _actions),
-                ),
-              ),
-            ],
-          ),
-        const SizedBox(height: 6),
-      ],
-    );
-  }
-}
-
-/// Match score with the card points taken this hand.
-class _Score extends StatelessWidget {
-  const _Score({required this.game, required this.team});
-  final Game game;
-  final int team;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(text: team == 0 ? 'Us ' : 'Them '),
-            TextSpan(
-              text: signed(game.scores[team]),
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: teamColor(team),
-              ),
-            ),
-          ],
-        ),
-        style: const TextStyle(fontSize: 14, height: 1.2),
-      ),
-      Text(
-        '${game.points[team]} pts',
-        style: TextStyle(fontSize: 12, height: 1.2, color: context.look.soft),
-      ),
-    ],
-  );
-}
-
-/// Bid, progress towards it, trump and stake.
-class _ContractBar extends StatelessWidget {
-  const _ContractBar({required this.game});
-  final Game game;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = game, look = context.look;
-    if (g.bidder < 0) {
-      return SizedBox(
-        height: 54,
-        child: Center(
-          child: Text(
-            'Match to ±${g.target}',
-            style: TextStyle(color: look.soft),
-          ),
-        ),
-      );
-    }
-    final team = teamOf(g.bidder);
-    final got = g.points[team], need = g.goal - got;
-    final left = g.maxBid - g.points[0] - g.points[1];
-    final status = need <= 0
-        ? 'bid made'
-        : (need > left ? 'bid failed' : 'needs $need more');
-    return Container(
-      height: 54,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: look.deep.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Expanded(
+        SizedBox(
+          width: rail,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 2, 8, 6),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Flexible(
+                SizedBox(
+                  height: 44,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '${seatName(g.bidder)} bid ${g.bid}',
-                            style: TextStyle(
-                              color: teamColor(team),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (g.goal != g.bid) TextSpan(text: ' → ${g.goal}'),
-                          TextSpan(text: '  $status'),
-                        ],
-                      ),
-                      style: const TextStyle(fontSize: 14),
-                    ),
+                    child: Row(children: [_back, _quick]),
                   ),
                 ),
-                const SizedBox(height: 5),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: g.goal == 0 ? 0 : (got / g.goal).clamp(0, 1),
-                    minHeight: 6,
-                    color: teamColor(team),
-                    backgroundColor: look.line,
-                    semanticsLabel: '$got of ${g.goal} points',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-          if (g.stake > 1)
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: Text(
-                '×${g.stake}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          FittedBox(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text('Trump', style: TextStyle(fontSize: 11, color: look.soft)),
                 const SizedBox(height: 2),
-                if (g.trump == null)
-                  const Text('–')
-                else if (g.trumpOpen || g.bidder == _you)
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: g.trumpOpen ? Palette.card : look.soft,
-                      borderRadius: BorderRadius.circular(6),
+                _board(),
+                Expanded(
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: rail - 8,
+                        child: controller.handFinished ? null : _actions,
+                      ),
                     ),
-                    child: Semantics(
-                      label: g.trump!.label,
-                      child: SuitIcon(g.trump!, size: 18),
-                    ),
-                  )
-                else
-                  const Text(
-                    'Hidden',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                   ),
+                ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -479,18 +324,24 @@ class _Felt extends StatelessWidget {
         // Upright, Partner sits above the trick; sideways, beside its top.
         final top = wide ? 0.0 : min(96.0, size.height * 0.3);
         final zone = size.height - top;
-        final width = (wide ? zone * 0.62 / CardView.ratio : zone * 0.28).clamp(
-          38.0,
-          120.0,
-        );
+        // Sideways, the seats at both ends must stay clear of the cards.
+        final width = wide
+            ? min(
+                zone * 0.62 / CardView.ratio,
+                (size.width - 150) / 3.12,
+              ).clamp(38.0, 120.0)
+            : (zone * 0.28).clamp(38.0, 120.0);
         final height = width * CardView.ratio;
         final centre = Offset(size.width / 2, top + zone / 2);
         final up = max(0.0, min(height * 0.55, (zone - height) / 2 - 2));
+        // Room for Partner's name above the card played by Left.
+        final slack = max(0.0, (zone - height) / 2 - 2);
+        final down = wide ? min(slack, max(0.0, 46 - slack)) : 0.0;
         final spots = [
           centre + Offset(0, up),
-          centre + Offset(width * 1.06, 0),
+          centre + Offset(width * 1.06, down),
           centre - Offset(0, up),
-          centre - Offset(width * 1.06, 0),
+          centre + Offset(-width * 1.06, down),
         ];
         final edges = [
           Offset(size.width / 2, size.height + height),
@@ -498,17 +349,13 @@ class _Felt extends StatelessWidget {
           Offset(size.width / 2, -height),
           Offset(-width, centre.dy),
         ];
-        final gained = resting == null
-            ? 0
-            : resting.fold(0, (s, p) => s + p.card.points) +
-                  (g.tricksDone == 8 && g.rules.lastTrickPoint ? 1 : 0);
         return Stack(
           clipBehavior: Clip.hardEdge,
           children: [
             if (wide)
               Positioned(
                 top: 2,
-                right: size.width - centre.dx + width * 1.56 + 12,
+                right: size.width - centre.dx + width * 0.5 + 12,
                 child: _Seat(controller: controller, seat: 2, inline: true),
               )
             else
@@ -538,29 +385,12 @@ class _Felt extends StatelessWidget {
                       : null,
                 ),
               ),
-            if (gained > 0 && !controller.gathering)
+            if (resting != null && !controller.gathering)
               Positioned(
-                left: centre.dx - 26,
+                left: 0,
+                right: 0,
                 top: centre.dy - 17,
-                width: 52,
-                height: 34,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: teamColor(teamOf(g.lastWinner)),
-                    borderRadius: BorderRadius.circular(17),
-                  ),
-                  child: Center(
-                    child: Text(
-                      '+$gained',
-                      textScaler: TextScaler.noScaling,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: Palette.onAccent,
-                      ),
-                    ),
-                  ),
-                ),
+                child: Center(child: _RoundWon(game: g)),
               ),
             if (controller.notice case final text?)
               Align(
@@ -572,6 +402,37 @@ class _Felt extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Who took the round and what it was worth.
+class _RoundWon extends StatelessWidget {
+  const _RoundWon({required this.game});
+  final Game game;
+
+  @override
+  Widget build(BuildContext context) {
+    final seat = game.lastWinner;
+    final points = roundPoints(game, game.tricks.length - 1);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: teamColor(teamOf(seat)),
+        borderRadius: BorderRadius.circular(17),
+        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6)],
+      ),
+      child: Text(
+        '${seatName(seat)} ${seat == _you ? 'take' : 'takes'} it'
+        '${game.soloist < 0 ? '  +$points' : ''}',
+        textScaler: TextScaler.noScaling,
+        style: const TextStyle(
+          fontSize: 16,
+          height: 1.2,
+          fontWeight: FontWeight.w800,
+          color: Palette.onAccent,
+        ),
+      ),
     );
   }
 }
@@ -618,7 +479,10 @@ class _Seat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = controller.game, look = context.look;
-    final acting = g.actor == seat && controller.resting == null;
+    // Lit up on their turn, and while a round they won is on the table.
+    final acting = controller.resting == null
+        ? g.actor == seat
+        : g.lastWinner == seat;
     final color = teamColor(teamOf(seat));
     final avatar = Stack(
       clipBehavior: Clip.none,
@@ -650,7 +514,7 @@ class _Seat extends StatelessWidget {
             right: -10,
             top: 14,
             child: Semantics(
-              label: 'Holds the hidden trump',
+              label: 'Has the 7th card face down',
               child: const CardBack(width: 21),
             ),
           ),
@@ -679,6 +543,11 @@ class _Seat extends StatelessWidget {
             color: call > 0 ? Palette.black : look.soft,
           ),
         ),
+      );
+    } else if (g.sittingOut == seat) {
+      status = Text(
+        'Sits out',
+        style: TextStyle(fontSize: 13, height: 1.6, color: look.soft),
       );
     } else {
       status = _MiniFan(count: g.hands[seat].length);
@@ -796,9 +665,9 @@ class _TrickCard extends StatelessWidget {
 
 /// Prompts and buttons.
 class _ActionArea extends StatefulWidget {
-  const _ActionArea({required this.controller, required this.onTricks});
+  const _ActionArea({required this.controller, required this.onRounds});
   final GameController controller;
-  final VoidCallback onTricks;
+  final VoidCallback onRounds;
 
   @override
   State<_ActionArea> createState() => _ActionAreaState();
@@ -806,6 +675,9 @@ class _ActionArea extends StatefulWidget {
 
 class _ActionAreaState extends State<_ActionArea> {
   int _amount = 0;
+
+  /// The trump picked by a first tap when "Tap twice to play" is on.
+  Object? _picked;
 
   @override
   Widget build(BuildContext context) {
@@ -818,7 +690,7 @@ class _ActionAreaState extends State<_ActionArea> {
 
   Widget _waiting(GameController c, Game g) {
     final text = c.resting != null
-        ? '${seatName(g.lastWinner)} ${g.lastWinner == _you ? 'win' : 'wins'} the trick'
+        ? '${seatName(g.lastWinner)} ${g.lastWinner == _you ? 'take' : 'takes'} the round'
         : g.actor < 0
         ? ''
         : c.shuffling
@@ -828,6 +700,9 @@ class _ActionAreaState extends State<_ActionArea> {
             Phase.doubling => '${seatName(g.actor)} may double',
             Phase.redoubling => '${seatName(g.actor)} may redouble',
             Phase.bidding => '${seatName(g.actor)} is bidding',
+            Phase.single => 'Dealing',
+            _ when g.sittingOut == _you =>
+              'Partner plays single. You sit this hand out',
             _ => "${seatName(g.actor)}'s turn",
           };
     return _prompt(text, const [], soft: true);
@@ -888,7 +763,26 @@ class _ActionAreaState extends State<_ActionArea> {
           ],
         );
       case Phase.chooseTrump:
-        return _prompt('Choose trump: tap a card to hide it', const []);
+        return _prompt(
+          g.rules.seventh
+              ? 'Choose trump, or let your 7th card decide'
+              : 'Choose trump. Only you will know it',
+          [
+            for (final suit in Suit.values)
+              _SuitButton(
+                suit: suit,
+                lit: _picked == suit || c.hint?.suit == suit,
+                onTap: () => _choose(suit, (g) => g.chooseTrump(suit)),
+              ),
+            if (g.rules.seventh)
+              _picked == '7th'
+                  ? _primary('7th card', () => c.act((g) => g.chooseSeventh()))
+                  : _secondary(
+                      '7th card',
+                      () => _choose('7th', (g) => g.chooseSeventh()),
+                    ),
+          ],
+        );
       case Phase.doubling:
         return _prompt(
           '${seatName(g.bidder)} bid ${g.bid}. Double the stake?',
@@ -902,6 +796,11 @@ class _ActionAreaState extends State<_ActionArea> {
           _secondary('No', () => c.act((g) => g.answerRedouble(false))),
           _primary('Redouble', () => c.act((g) => g.answerRedouble(true))),
         ]);
+      case Phase.single when g.leader != _you:
+        return _prompt('Play single for 3 points? No partner, no trump', [
+          _secondary('No', () => c.act((g) => g.answerSingle(false))),
+          _primary('Play single', () => c.act((g) => g.answerSingle(true))),
+        ]);
       default:
         final text = g.mustTrump
             ? (g.legalCards.first.suit == g.trump
@@ -909,13 +808,53 @@ class _ActionAreaState extends State<_ActionArea> {
                   : 'You have no trump. Play any card')
             : g.canReveal
             ? "You can't follow suit. Play any card, or:"
+            : g.soloist == _you
+            ? 'You play single. Win every round'
             : g.trick.isEmpty
             ? 'Your lead'
             : 'Your turn';
         return _prompt(text, [
           if (g.canReveal)
             _primary('Open trump', () => c.act((g) => g.revealTrump())),
+          if (c.maySingle) _secondary('Play single', _askSingle),
         ]);
+    }
+  }
+
+  void _choose(Object trump, void Function(Game) move) {
+    final c = widget.controller;
+    if (c.store.tapTwice && _picked != trump) {
+      return setState(() => _picked = trump);
+    }
+    _picked = null;
+    c.act(move);
+  }
+
+  /// You lead, so the button is next to your cards: better to ask again.
+  Future<void> _askSingle() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Play single?'),
+        content: const Text(
+          'Partner puts their cards down and there is no trump. '
+          'Win all 8 rounds for 3 points. Lose one and it costs 3.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Play single'),
+          ),
+        ],
+      ),
+    );
+    final c = widget.controller;
+    if (sure == true && mounted && c.maySingle) {
+      c.act((g) => g.answerSingle(true));
     }
   }
 
@@ -944,6 +883,7 @@ class _ActionAreaState extends State<_ActionArea> {
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 6,
+          runSpacing: 6,
           children: buttons,
         ),
         Wrap(
@@ -951,7 +891,7 @@ class _ActionAreaState extends State<_ActionArea> {
           children: [
             if (c.yourTurn && c.store.hints)
               _small('Hint', c.hintLoading ? null : c.askHint),
-            if (c.game.tricks.isNotEmpty) _small('Tricks', widget.onTricks),
+            if (c.game.tricks.isNotEmpty) _small('Rounds', widget.onRounds),
           ],
         ),
       ],
@@ -970,6 +910,42 @@ class _ActionAreaState extends State<_ActionArea> {
       FilledButton(onPressed: onTap, child: Text(label));
   Widget _secondary(String label, VoidCallback onTap) =>
       OutlinedButton(onPressed: onTap, child: Text(label));
+}
+
+class _SuitButton extends StatelessWidget {
+  const _SuitButton({
+    required this.suit,
+    required this.lit,
+    required this.onTap,
+  });
+  final Suit suit;
+  final bool lit;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: suit.label,
+    child: Material(
+      color: Palette.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: lit
+            ? const BorderSide(color: Palette.us, width: 4)
+            : BorderSide.none,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: ValueKey(suit),
+        onTap: onTap,
+        child: SizedBox(
+          width: 48,
+          height: 52,
+          child: Center(child: SuitIcon(suit, size: 30)),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Hand extends StatefulWidget {
@@ -1001,11 +977,11 @@ class _HandState extends State<_Hand> {
     final c = widget.controller, g = c.game;
     final width = widget.cardWidth;
     final hand = sortedHand(g);
-    final choosing = c.yourTurn && g.phase == Phase.chooseTrump;
-    final playing = c.yourTurn && g.phase == Phase.playing;
-    final legal = playing ? g.legalCards : const <PlayingCard>[];
+    final legal = c.yourTurn ? g.legalCards : const <PlayingCard>[];
+    final playing = legal.isNotEmpty;
+    final out = g.sittingOut == _you;
     // A card picked by a first tap is let go once it cannot be used.
-    if (!choosing && !legal.contains(_picked)) _picked = null;
+    if (!legal.contains(_picked)) _picked = null;
     final hidden = g.bidder == _you ? g.indicator : null;
     final count = hand.length + (hidden == null ? 0 : 1);
     final lift = width * 0.16;
@@ -1034,24 +1010,22 @@ class _HandState extends State<_Hand> {
                   left: start + step * (i + (hidden == null ? 0 : 1)),
                   bottom: _picked == card
                       ? lift * 1.8
-                      : legal.contains(card) || choosing
+                      : legal.contains(card)
                       ? lift
                       : 0,
                   child: _DealIn(
                     order: i,
                     dealer: g.dealer,
                     child: Semantics(
-                      button: choosing || legal.contains(card),
+                      button: legal.contains(card),
                       child: GestureDetector(
-                        onTap: choosing
-                            ? () => _tap(card, (g) => g.chooseTrump(card))
-                            : legal.contains(card)
+                        onTap: legal.contains(card)
                             ? () => _tap(card, (g) => g.play(card))
                             : null,
                         child: CardView(
                           card,
                           width: width,
-                          dimmed: playing && !legal.contains(card),
+                          dimmed: out || playing && !legal.contains(card),
                           highlight: c.hint?.card == card || _picked == card
                               ? Palette.us
                               : null,
@@ -1105,7 +1079,7 @@ class _DealIn extends StatelessWidget {
   }
 }
 
-/// Your own face-down trump, with a corner showing what it is.
+/// Your own face-down 7th card, with a corner showing what it is.
 class _HiddenTrump extends StatelessWidget {
   const _HiddenTrump({required this.card, required this.width});
   final PlayingCard card;
@@ -1113,7 +1087,7 @@ class _HiddenTrump extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Hidden trump card, ${card.spoken}',
+    label: 'Your 7th card, face down, ${card.spoken}',
     excludeSemantics: true,
     child: Stack(
       children: [
@@ -1175,14 +1149,22 @@ class _HandOver extends StatelessWidget {
       final good = (team == 0) == h.made;
       color = teamColor(good ? 0 : 1);
       final side = team == 0 ? 'You' : 'They';
-      detail =
-          '$side needed ${h.goal} and took ${h.points}. '
-          '${team == 0 ? 'Us' : 'Them'} ${signed(h.delta)}.';
+      final who = seatName(h.bidder);
+      detail = h.single
+          ? '$who played single and '
+                '${h.made ? 'won all 8 rounds' : 'lost round ${h.points + 1}'}. '
+                '${teamName(team)} ${signed(h.delta)}.'
+          : '$side needed ${h.goal} and took ${h.points}. '
+                '${teamName(team)} ${signed(h.delta)}.';
       if (g.phase == Phase.matchOver) {
         title = g.winner == 0 ? 'You win the match!' : 'They win the match';
         button = 'Play again';
       } else {
-        title = h.made ? '$side made the bid' : '$side missed the bid';
+        title = h.single
+            ? (h.made ? '$who won it alone!' : 'Single lost')
+            : h.made
+            ? '$side made the bid'
+            : '$side missed the bid';
         button = 'Next hand';
       }
     }
@@ -1208,7 +1190,7 @@ class _HandOver extends StatelessWidget {
               style: const TextStyle(fontSize: 17, height: 1.4),
             ),
             const SizedBox(height: 16),
-            _ScoreTrack(game: g),
+            _BigScore(game: g),
             const SizedBox(height: 20),
             Wrap(
               alignment: WrapAlignment.center,
@@ -1245,73 +1227,63 @@ class _HandOver extends StatelessWidget {
   }
 }
 
-/// Both teams on the road from minus to plus the match target.
-class _ScoreTrack extends StatelessWidget {
-  const _ScoreTrack({required this.game});
+/// Both score cards, lighting up what the hand has changed.
+class _BigScore extends StatelessWidget {
+  const _BigScore({required this.game});
   final Game game;
 
   @override
   Widget build(BuildContext context) {
-    final t = game.target;
-    return Semantics(
-      label: 'Us ${game.scores[0]}, them ${game.scores[1]}, match to $t',
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: Column(
-          children: [
-            for (final team in [0, 1])
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 54,
-                      child: FittedBox(
-                        alignment: Alignment.centerLeft,
-                        fit: BoxFit.scaleDown,
-                        child: Text(team == 0 ? 'Us' : 'Them'),
-                      ),
-                    ),
-                    for (var n = -t; n <= t; n++)
-                      Expanded(
-                        child: Container(
-                          height: n == 0 ? 18 : 10,
-                          margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(4),
-                            color: _lit(game.scores[team], n)
-                                ? teamColor(team)
-                                : context.look.line.withValues(
-                                    alpha: n == 0 ? 1 : 0.5,
-                                  ),
-                          ),
-                        ),
-                      ),
-                    SizedBox(
-                      width: 40,
-                      child: Text(
-                        signed(game.scores[team]),
-                        textAlign: TextAlign.right,
+    final past = game.history;
+    final before = past.length > 1 ? past[past.length - 2].scores : [0, 0];
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final team in [0, 1])
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SixCard(
+                    score: game.scores[team],
+                    from: game.phase == Phase.voided ? null : before[team],
+                    target: game.target,
+                    width: 74,
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        teamName(team),
                         textScaler: TextScaler.noScaling,
                         style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
                           color: teamColor(team),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                      Text(
+                        signed(game.scores[team]),
+                        textScaler: TextScaler.noScaling,
+                        style: const TextStyle(
+                          fontSize: 28,
+                          height: 1.1,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
-
-  static bool _lit(int score, int n) =>
-      n != 0 && (score > 0 ? n > 0 && n <= score : n < 0 && n >= score);
 }
 
 class _ScoreSheet extends StatelessWidget {
@@ -1336,9 +1308,13 @@ class _ScoreSheet extends StatelessWidget {
                 for (final h in rows)
                   ListTile(
                     title: Text(
-                      'Hand ${h.hand}: ${seatName(h.bidder)} bid ${h.bid}'
-                      '${h.goal == h.bid ? '' : ' → ${h.goal}'}, '
-                      'took ${h.points}',
+                      h.single
+                          ? 'Hand ${h.hand}: ${seatName(h.bidder)} played '
+                                'single, won ${h.points} of 8'
+                          : 'Hand ${h.hand}: ${seatName(h.bidder)} bid '
+                                '${h.bid}'
+                                '${h.goal == h.bid ? '' : ' → ${h.goal}'}, '
+                                'took ${h.points}',
                     ),
                     subtitle: Text(
                       'Us ${signed(h.scores[0])}, Them ${signed(h.scores[1])}',

@@ -34,9 +34,10 @@ Future<Game> thinkInline(Game game, Difficulty level, RiskStyle style) async =>
 
 /// Advice for your current decision.
 class Hint {
-  const Hint(this.text, [this.card]);
+  const Hint(this.text, {this.card, this.suit});
   final String text;
   final PlayingCard? card;
+  final Suit? suit;
 }
 
 /// Paces a match: runs the computer players, pauses on finished tricks,
@@ -83,6 +84,14 @@ class GameController extends ChangeNotifier {
   bool get yourTurn => game.actor == you && resting == null && !_shuffling;
   bool get handFinished => game.actor < 0 && resting == null;
 
+  /// Whether to offer you a single hand. Without a Jack you cannot win every
+  /// trick, so you are not asked.
+  bool get maySingle =>
+      game.phase == Phase.single &&
+      game.actor == you &&
+      game.hasWeakCard(you) &&
+      game.owned(you).any((c) => c.strength == PlayingCard.jack);
+
   Future<void> _pause(int ms) => Future<void>.delayed(
     Duration(milliseconds: (ms * store.speed.factor).round()),
   );
@@ -127,10 +136,18 @@ class GameController extends ChangeNotifier {
     final asked = _moves;
     hintLoading = true;
     notifyListeners();
-    final next = await think(game, Difficulty.hard, RiskStyle.balanced);
+    var now = game;
+    var next = await think(now, Difficulty.hard, RiskStyle.balanced);
+    if (now.phase == Phase.single && next.phase == Phase.playing) {
+      if (next.soloist < 0 && next.actor == you) {
+        // Not worth playing single, so what to lead?
+        now = next;
+        next = await think(now, Difficulty.hard, RiskStyle.balanced);
+      }
+    }
     if (_disposed) return;
     hintLoading = false;
-    if (asked == _moves) hint = _explain(game, next);
+    if (asked == _moves) hint = _explain(now, next);
     notifyListeners();
   }
 
@@ -141,18 +158,22 @@ class GameController extends ChangeNotifier {
         if (call < 0) return const Hint('Hint: pass');
         return Hint(now.canMatch ? 'Hint: match $call' : 'Hint: bid $call');
       case Phase.chooseTrump:
-        final card = next.indicator!;
-        return Hint('Hint: make ${card.suit.label} trump', card);
+        final suit = next.trump;
+        if (suit == null) return const Hint('Hint: take the 7th card');
+        return Hint('Hint: make ${suit.label} trump', suit: suit);
       case Phase.doubling:
         return Hint(next.stake > now.stake ? 'Hint: double' : 'Hint: say no');
       case Phase.redoubling:
         return Hint(next.stake > now.stake ? 'Hint: redouble' : 'Hint: say no');
+      case Phase.single:
+        final alone = next.soloist == you;
+        return Hint(alone ? 'Hint: play single' : 'Hint: say no');
       default:
         final played = next.playedMask ^ now.playedMask;
         if (played == 0) return const Hint('Hint: open trump');
         final card = PlayingCard(played.bitLength - 1);
         if (now.trick.isEmpty) {
-          return Hint('Hint: lead the ${card.spoken}', card);
+          return Hint('Hint: lead the ${card.spoken}', card: card);
         }
         final best = now.winning([
           ...now.trick,
@@ -160,10 +181,12 @@ class GameController extends ChangeNotifier {
         ]).seat;
         final why = best == you
             ? ', it beats the cards so far'
+            : now.soloist >= 0
+            ? ''
             : best == partner && card.points > 0
             ? ', Partner is winning'
             : '';
-        return Hint('Hint: the ${card.spoken}$why', card);
+        return Hint('Hint: the ${card.spoken}$why', card: card);
     }
   }
 
@@ -178,7 +201,7 @@ class GameController extends ChangeNotifier {
     }
     while (!_disposed) {
       if (resting != null) {
-        await _pause(1100);
+        await _pause(1500);
         if (_disposed) return;
         gathering = true;
         audio.play(Sfx.gather);
@@ -192,12 +215,19 @@ class GameController extends ChangeNotifier {
         continue;
       }
       if (game.actor < 0) break;
-      if (game.actor == you && !_onlyOneCard) break;
-      await _pause(game.phase == Phase.playing ? 520 : 750);
-      if (_disposed) return;
+      if (game.phase == Phase.single) {
+        if (game.actor == you && (game.leader == you || maySingle)) break;
+        // Everybody else answers at once. It is almost always a no.
+      } else {
+        if (game.actor == you && !_onlyOneCard) break;
+        await _pause(game.phase == Phase.playing ? 520 : 750);
+        if (_disposed) return;
+      }
       final before = _Snapshot(game);
       if (game.actor == you) {
-        game.play(game.legalCards.single);
+        game.phase == Phase.single
+            ? game.answerSingle(false)
+            : game.play(game.legalCards.single);
       } else {
         // Difficulty is about your opponents: Partner always plays their best.
         final ally = game.actor == partner;
@@ -225,6 +255,7 @@ class GameController extends ChangeNotifier {
       !game.canReveal;
 
   void _handSound() {
+    if (game.phase == Phase.voided) return;
     if (game.winner == teamOf(you)) return audio.play(Sfx.matchWon);
     final last = game.history.last;
     final good = (teamOf(last.bidder) == teamOf(you)) == last.made;
@@ -237,7 +268,7 @@ class GameController extends ChangeNotifier {
     if (game.playedMask != before.played || before.phase == Phase.chooseTrump) {
       audio.play(Sfx.card);
     }
-    if (game.phase == Phase.playing && before.phase != Phase.playing) {
+    if (game.stock.length < before.stock && game.phase != Phase.voided) {
       audio.play(Sfx.deal);
     }
     if (game.trumpOpen && !before.trumpOpen) audio.play(Sfx.trump);
@@ -247,10 +278,31 @@ class GameController extends ChangeNotifier {
         '${seatName(game.pairSeat)} ${game.pairSeat == you ? 'have' : 'has'} '
         'the pair! Target is now ${game.goal}',
       );
+    } else if (game.soloist >= 0 && before.soloist < 0) {
+      final you = game.soloist == GameController.you;
+      _announce('${seatName(game.soloist)} ${you ? 'play' : 'plays'} single!');
     } else if (game.trumpOpen && !before.trumpOpen) {
-      _announce('Trump is ${game.trump!.label}');
+      final by = before.actor == you
+          ? 'You open'
+          : '${seatName(before.actor)} opens';
+      _announce(
+        game.mustTrump
+            ? '$by trump: ${game.trump!.label}'
+            : 'Trump is ${game.trump!.label}',
+      );
+    } else if (before.phase == Phase.chooseTrump && game.seventh) {
+      final you = game.bidder == GameController.you;
+      _announce(
+        you
+            ? 'Your 7th card will be trump'
+            : "Trump will be ${seatName(game.bidder)}'s 7th card",
+      );
     } else if (game.stake > before.stake) {
-      _announce(game.stake == 2 ? 'Doubled!' : 'Redoubled!');
+      _announce(switch (before.phase) {
+        Phase.doubling => 'Doubled!',
+        Phase.redoubling => 'Redoubled!',
+        _ => 'A bid of ${game.bid} counts double',
+      });
     }
     if (game.phase == Phase.matchOver) {
       store
@@ -282,13 +334,16 @@ class GameController extends ChangeNotifier {
 class _Snapshot {
   _Snapshot(Game g)
     : phase = g.phase,
+      actor = g.actor,
+      stock = g.stock.length,
+      soloist = g.soloist,
       played = g.playedMask,
       tricks = g.tricksDone,
       trumpOpen = g.trumpOpen,
       pairSeat = g.pairSeat,
       stake = g.stake;
   final Phase phase;
-  final int played, tricks, pairSeat, stake;
+  final int actor, stock, soloist, played, tricks, pairSeat, stake;
   final bool trumpOpen;
 }
 
