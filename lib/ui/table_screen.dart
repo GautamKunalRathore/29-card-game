@@ -684,7 +684,9 @@ class _ActionAreaState extends State<_ActionArea> {
     final c = widget.controller, g = c.game;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: c.yourTurn ? _yourTurn(c, g) : _waiting(c, g),
+      child: c.yourTurn
+          ? _Settle(key: ValueKey(g.phase), child: _yourTurn(c, g))
+          : _waiting(c, g),
     );
   }
 
@@ -910,6 +912,24 @@ class _ActionAreaState extends State<_ActionArea> {
       FilledButton(onPressed: onTap, child: Text(label));
   Widget _secondary(String label, VoidCallback onTap) =>
       OutlinedButton(onPressed: onTap, child: Text(label));
+}
+
+/// Fades new buttons in and ignores taps until they are there, so that a
+/// double tap on one question does not answer the next.
+class _Settle extends StatelessWidget {
+  const _Settle({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 400),
+    builder: (context, t, child) => IgnorePointer(
+      ignoring: t < 1,
+      child: Opacity(opacity: t, child: child),
+    ),
+    child: child,
+  );
 }
 
 class _SuitButton extends StatelessWidget {

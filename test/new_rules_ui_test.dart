@@ -76,6 +76,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(f, findsOneWidget);
+    // New buttons take a moment before they react.
+    await tester.pump(const Duration(milliseconds: 500));
   }
 
   Future<void> close(WidgetTester tester) async {
@@ -261,6 +263,34 @@ void main() {
     expect(c.game.phase, Phase.bidding);
     c.dispose();
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a double tap on the bid does not choose trump as well', (
+    tester,
+  ) async {
+    // You speak last, so winning the bid leads straight to choosing trump.
+    final g = Game(dealer: 0, random: Random(1))
+      ..pass()
+      ..pass()
+      ..pass();
+    await show(tester, g);
+    final at = tester.getCenter(find.text('Bid 16'));
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(g.phase, Phase.chooseTrump);
+    for (final target in [
+      find.text('7th card'),
+      find.byKey(const ValueKey(Suit.hearts)),
+    ]) {
+      await tester.tap(target, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(g.phase, Phase.chooseTrump);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey(Suit.hearts)));
+    await tester.pump();
+    expect(g.trump, Suit.hearts);
+    await close(tester);
   });
 
   testWidgets('the stake and a 7th card are announced for what they are', (
