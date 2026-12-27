@@ -11,21 +11,32 @@ import 'engine/game.dart';
 import 'store.dart';
 
 /// Lets a computer player act and returns the updated game.
-typedef Think = Future<Game> Function(Game game, Difficulty level);
+typedef Think = Future<Game> Function(
+  Game game,
+  Difficulty level,
+  RiskStyle style,
+);
 
-Game _act(Game game, Difficulty level) {
+Game _act(Game game, Difficulty level, RiskStyle style) {
   // Work on a copy so the caller's state only changes when it is adopted.
   final next = game.copy(Random())..history = List.of(game.history);
-  Ai(level).act(next);
+  Ai(level, null, style).act(next);
   return next;
 }
 
 /// Thinks off the UI thread so animations stay smooth.
-Future<Game> thinkInBackground(Game game, Difficulty level) =>
-    Isolate.run(() => _act(game, level));
+Future<Game> thinkInBackground(Game game, Difficulty level, RiskStyle style) =>
+    Isolate.run(() => _act(game, level, style));
 
-Future<Game> thinkInline(Game game, Difficulty level) async =>
-    _act(game, level);
+Future<Game> thinkInline(Game game, Difficulty level, RiskStyle style) async =>
+    _act(game, level, style);
+
+/// Advice for your current decision.
+class Hint {
+  const Hint(this.text, [this.card]);
+  final String text;
+  final PlayingCard? card;
+}
 
 /// Paces a match: runs the computer players, pauses on finished tricks,
 /// and saves after every action.
@@ -34,7 +45,7 @@ class GameController extends ChangeNotifier {
     _run();
   }
 
-  static const you = 0;
+  static const you = 0, partner = 2;
 
   Game game;
   final Store store;
@@ -43,9 +54,16 @@ class GameController extends ChangeNotifier {
   /// The finished trick, kept on the table for a moment.
   List<Play>? resting;
 
+  /// True while the finished trick slides to its winner.
+  bool gathering = false;
+
   /// Short announcement such as "Trump is Hearts".
   String? notice;
 
+  Hint? hint;
+  bool hintLoading = false;
+
+  int _moves = 0;
   bool _running = false;
   bool _disposed = false;
   Timer? _noticeTimer;
@@ -76,14 +94,66 @@ class GameController extends ChangeNotifier {
     _run();
   }
 
+  /// Asks the strongest computer player what it would do in your seat. It sees
+  /// only what you can see.
+  Future<void> askHint() async {
+    if (!yourTurn || _running || hintLoading) return;
+    final asked = _moves;
+    hintLoading = true;
+    notifyListeners();
+    final next = await think(game, Difficulty.hard, RiskStyle.balanced);
+    if (_disposed) return;
+    hintLoading = false;
+    if (asked == _moves) hint = _explain(game, next);
+    notifyListeners();
+  }
+
+  static Hint _explain(Game now, Game next) {
+    switch (now.phase) {
+      case Phase.bidding:
+        final call = next.calls[you];
+        if (call < 0) return const Hint('Hint: pass');
+        return Hint(now.canMatch ? 'Hint: match $call' : 'Hint: bid $call');
+      case Phase.chooseTrump:
+        final card = next.indicator!;
+        return Hint('Hint: make ${card.suit.label} trump', card);
+      case Phase.doubling:
+        return Hint(next.stake > now.stake ? 'Hint: double' : 'Hint: say no');
+      case Phase.redoubling:
+        return Hint(next.stake > now.stake ? 'Hint: redouble' : 'Hint: say no');
+      default:
+        final played = next.playedMask ^ now.playedMask;
+        if (played == 0) return const Hint('Hint: open trump');
+        final card = PlayingCard(played.bitLength - 1);
+        if (now.trick.isEmpty) {
+          return Hint('Hint: lead the ${card.spoken}', card);
+        }
+        final best = now.winning([
+          ...now.trick,
+          Play(you, card, now.trumpOpen),
+        ]).seat;
+        final why = best == you
+            ? ', it beats the cards so far'
+            : best == partner && card.points > 0
+            ? ', Partner is winning'
+            : '';
+        return Hint('Hint: the ${card.spoken}$why', card);
+    }
+  }
+
   Future<void> _run() async {
     if (_running) return;
     _running = true;
     while (!_disposed) {
       if (resting != null) {
-        await _pause(1300);
+        await _pause(1100);
+        if (_disposed) return;
+        gathering = true;
+        notifyListeners();
+        await _pause(320);
         if (_disposed) return;
         resting = null;
+        gathering = false;
         notifyListeners();
         continue;
       }
@@ -95,14 +165,22 @@ class GameController extends ChangeNotifier {
       if (game.actor == you) {
         game.play(game.legalCards.single);
       } else {
-        final next = await think(game, store.difficulty);
+        // Difficulty is about your opponents: Partner always plays their best.
+        final ally = game.actor == partner;
+        final next = await think(
+          game,
+          ally ? Difficulty.hard : store.difficulty,
+          ally ? store.partner : RiskStyle.balanced,
+        );
         if (_disposed) return;
         game = next;
       }
       _changed(before);
     }
     _running = false;
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    if (yourTurn && store.haptics) HapticFeedback.lightImpact();
+    notifyListeners();
   }
 
   /// Your very last card plays itself.
@@ -112,6 +190,8 @@ class GameController extends ChangeNotifier {
       game.hands[you].length == 1;
 
   void _changed(_Snapshot before) {
+    _moves++;
+    hint = null;
     if (game.tricksDone > before.tricks) resting = game.lastTrick;
     if (game.pairSeat >= 0 && before.pairSeat < 0) {
       _announce(

@@ -153,7 +153,7 @@ class _LearnScreenState extends State<LearnScreen> {
           Text(l.text, style: const TextStyle(fontSize: 17, height: 1.5)),
           const SizedBox(height: 28),
           if (l.table.isNotEmpty) ...[
-            const Text('On the table', style: TextStyle(color: Palette.soft)),
+            Text('On the table', style: TextStyle(color: context.look.soft)),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -290,9 +290,21 @@ const _rules = [
         'it at −6 (±3 in a quick match).',
   ),
   (
+    'House rules',
+    'Tables differ, so you can switch off the pair or doubling, make the '
+        'dealer bid 16 when everyone passes, and add the last trick point. '
+        'Choose them when you start a new match.',
+  ),
+  (
+    'Fair cards',
+    'Every deal is a plain random shuffle and difficulty never changes it. '
+        "The computer players can't see your cards. After each hand you can "
+        'look at every card that was played.',
+  ),
+  (
     'Why 29?',
-    'Some tables give 1 extra point for the last trick, making 29. Most '
-        'players leave it out, and so does this game.',
+    'Some tables give 1 extra point for the last trick, making 29. Turn it '
+        'on under House rules if you play that way.',
   ),
 ];
 

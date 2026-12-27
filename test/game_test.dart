@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twentynine/engine/ai.dart';
 import 'package:twentynine/engine/cards.dart';
 import 'package:twentynine/engine/game.dart';
 
@@ -320,6 +321,57 @@ void main() {
       expect((won.phase, won.winner), (Phase.matchOver, 0));
       final lost = lastTrick(before: 0, stake: 4, score: -3);
       expect((lost.scores[0], lost.winner), (-6, 1));
+    });
+  });
+
+  group('house rules', () {
+    test('dealer can be made to bid 16', () {
+      final g = Game(
+        dealer: 3,
+        random: Random(1),
+        rules: const Rules(dealerMustBid: true),
+      );
+      for (var i = 0; i < 4; i++) {
+        g.pass();
+      }
+      expect((g.phase, g.bidder, g.goal), (Phase.chooseTrump, 3, 16));
+    });
+    test('doubling can be switched off', () {
+      final g =
+          Game(
+              dealer: 3,
+              random: Random(1),
+              rules: const Rules(doubling: false),
+            )
+            ..placeBid(16)
+            ..pass()
+            ..pass()
+            ..pass();
+      g.chooseTrump(g.hands[0].first);
+      expect(g.phase, isNot(Phase.doubling));
+      expect(g.stake, 1);
+    });
+    test('last trick point makes 29, and matches save their rules', () {
+      final r = Random(4);
+      final g = Game(random: r, rules: const Rules(lastTrickPoint: true));
+      expect(g.maxBid, 29);
+      while (g.phase != Phase.handOver) {
+        if (g.phase == Phase.voided) {
+          g.nextHand();
+        } else {
+          Ai(Difficulty.easy, r).act(g);
+        }
+      }
+      expect(g.points[0] + g.points[1], 29);
+      expect(g.tricks.length, 8);
+      final back = Game.fromJson(g.toJson());
+      expect((back.maxBid, back.tricks.length), (29, 8));
+    });
+    test('a match saved by version 1.0 still opens', () {
+      final old = fresh().toJson()
+        ..remove('rules')
+        ..remove('tricks');
+      expect(Game.fromJson(old).maxBid, 28);
     });
   });
 }

@@ -13,10 +13,7 @@ class SuitIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
     size: Size.square(size),
-    painter: _SuitPainter(
-      suit,
-      color ?? (suit.isRed ? Palette.red : Palette.black),
-    ),
+    painter: _SuitPainter(suit, color ?? context.look.suitColor(suit)),
   );
 }
 
@@ -92,6 +89,8 @@ class CardView extends StatelessWidget {
     this.highlight,
   });
 
+  static const ratio = 1.42;
+
   final PlayingCard card;
   final double width;
   final bool dimmed;
@@ -99,23 +98,24 @@ class CardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = card.suit.isRed ? Palette.red : Palette.black;
+    final look = context.look;
+    final radius = BorderRadius.circular(width * 0.09);
     return Semantics(
       label: card.spoken,
       excludeSemantics: true,
       child: Container(
         width: width,
-        height: width * 1.42,
+        height: width * ratio,
         foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(width * 0.13),
-          color: dimmed ? Palette.deep.withValues(alpha: 0.5) : null,
+          borderRadius: radius,
+          color: dimmed ? look.deep.withValues(alpha: 0.5) : null,
           border: highlight == null
-              ? null
-              : Border.all(color: highlight!, width: 3),
+              ? Border.all(color: const Color(0x33000000), width: 0.7)
+              : Border.all(color: highlight!, width: 3.5),
         ),
         decoration: BoxDecoration(
           color: Palette.card,
-          borderRadius: BorderRadius.circular(width * 0.13),
+          borderRadius: radius,
           boxShadow: const [
             BoxShadow(
               color: Color(0x55000000),
@@ -124,39 +124,138 @@ class CardView extends StatelessWidget {
             ),
           ],
         ),
-        child: Stack(
-          children: [
-            Positioned(
-              left: width * 0.07,
-              top: width * 0.05,
-              width: width * 0.42,
-              child: Column(
-                children: [
-                  FittedBox(
-                    child: Text(
-                      card.rank,
-                      textScaler: TextScaler.noScaling,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: width * 0.36,
-                        height: 1.1,
-                        letterSpacing: card.rank == '10' ? -2 : 0,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  SuitIcon(card.suit, size: width * 0.24),
-                ],
-              ),
-            ),
-            Positioned(
-              right: width * 0.1,
-              bottom: width * 0.12,
-              child: SuitIcon(card.suit, size: width * 0.5),
-            ),
-          ],
-        ),
+        child: look.largePrint ? _large(look) : _classic(look),
       ),
+    );
+  }
+
+  Widget _corner(Look look, double scale) => SizedBox(
+    width: width * scale,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          card.rank,
+          softWrap: false,
+          overflow: TextOverflow.visible,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            color: look.suitColor(card.suit),
+            fontSize: width * scale * (card.rank == '10' ? 0.98 : 1.12),
+            height: 1.08,
+            letterSpacing: card.rank == '10' ? -width * scale * 0.12 : 0,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        SuitIcon(card.suit, size: width * scale * 0.8),
+      ],
+    ),
+  );
+
+  Widget _large(Look look) => Stack(
+    children: [
+      Positioned(
+        left: width * 0.06,
+        top: width * 0.04,
+        child: _corner(look, 0.36),
+      ),
+      Positioned(
+        right: width * 0.09,
+        bottom: width * 0.1,
+        child: SuitIcon(card.suit, size: width * 0.5),
+      ),
+    ],
+  );
+
+  Widget _classic(Look look) {
+    final corner = _corner(look, 0.235);
+    return Stack(
+      children: [
+        Positioned.fill(child: _middle(look)),
+        Positioned(left: width * 0.03, top: width * 0.03, child: corner),
+        Positioned(
+          right: width * 0.03,
+          bottom: width * 0.03,
+          child: RotatedBox(quarterTurns: 2, child: corner),
+        ),
+      ],
+    );
+  }
+
+  /// Where the suit marks sit, as fractions of the middle of the card.
+  static const _pips = {
+    '7': [(0, 0), (1, 0), (.5, .25), (0, .5), (1, .5), (0, 1), (1, 1)],
+    '8': [
+      (0, 0),
+      (1, 0),
+      (.5, .25),
+      (0, .5),
+      (1, .5),
+      (.5, .75),
+      (0, 1),
+      (1, 1),
+    ],
+    '9': [
+      (0, 0),
+      (1, 0),
+      (0, .333),
+      (1, .333),
+      (.5, .5),
+      (0, .667),
+      (1, .667),
+      (0, 1),
+      (1, 1),
+    ],
+    '10': [
+      (0, 0),
+      (1, 0),
+      (.5, .167),
+      (0, .333),
+      (1, .333),
+      (0, .667),
+      (1, .667),
+      (.5, .833),
+      (0, 1),
+      (1, 1),
+    ],
+  };
+
+  Widget _middle(Look look) {
+    if (card.rank == 'A') {
+      return Center(child: SuitIcon(card.suit, size: width * 0.44));
+    }
+    final pips = _pips[card.rank];
+    if (pips == null) {
+      return Center(
+        child: Container(
+          width: width * 0.54,
+          height: width * 0.87,
+          foregroundDecoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFF26345F), width: 0.8),
+          ),
+          child: Image.asset(
+            'assets/cards/${card.code}.webp',
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.medium,
+          ),
+        ),
+      );
+    }
+    final size = width * 0.2;
+    final left = width * 0.29, across = width * 0.42 - size;
+    final top = width * 0.14, down = width * (ratio - 0.28) - size;
+    return Stack(
+      children: [
+        for (final (x, y) in pips)
+          Positioned(
+            left: left + across * x,
+            top: top + down * y,
+            child: RotatedBox(
+              quarterTurns: y > 0.5 ? 2 : 0,
+              child: SuitIcon(card.suit, size: size),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -168,27 +267,45 @@ class CardBack extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: width,
-    height: width * 1.42,
-    padding: EdgeInsets.all(width * 0.08),
+    height: width * CardView.ratio,
+    padding: EdgeInsets.all(width * 0.07),
     decoration: BoxDecoration(
       color: Palette.card,
-      borderRadius: BorderRadius.circular(width * 0.13),
+      borderRadius: BorderRadius.circular(width * 0.09),
       boxShadow: const [
         BoxShadow(
           color: Color(0x55000000),
-          blurRadius: 4,
+          blurRadius: 3,
           offset: Offset(-1, 1),
         ),
       ],
     ),
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xFFB23A55),
-        borderRadius: BorderRadius.circular(width * 0.08),
-      ),
-      child: Center(
-        child: SuitIcon(Suit.diamonds, size: width * 0.45, color: Palette.us),
-      ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(width * 0.05),
+      child: CustomPaint(painter: _BackPainter(context.look.back)),
     ),
   );
+}
+
+/// A woven diamond lattice.
+class _BackPainter extends CustomPainter {
+  const _BackPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = color);
+    final line = Paint()
+      ..color = const Color(0x66FFFFFF)
+      ..strokeWidth = size.width * 0.03;
+    final step = size.width / 4;
+    for (var x = -size.height; x < size.width + size.height; x += step) {
+      canvas
+        ..drawLine(Offset(x, 0), Offset(x + size.height, size.height), line)
+        ..drawLine(Offset(x, 0), Offset(x - size.height, size.height), line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BackPainter old) => old.color != color;
 }

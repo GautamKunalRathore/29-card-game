@@ -14,6 +14,11 @@ Future<void> main() async {
       'Plus Jakarta Sans',
     ], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
+  LicenseRegistry.addLicense(() async* {
+    yield const LicenseEntryWithLineBreaks([
+      'Playing card art',
+    ], 'Court card artwork by Byron Knoll, released into the public domain.');
+  });
   runApp(TwentyNineApp(store: await Store.open()));
 }
 
@@ -22,10 +27,14 @@ class TwentyNineApp extends StatelessWidget {
   final Store store;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: '29 Card Game',
-    debugShowCheckedModeBanner: false,
-    theme: buildTheme(),
-    home: HomeScreen(store: store),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, home) => MaterialApp(
+      title: '29 Card Game',
+      debugShowCheckedModeBanner: false,
+      theme: themeFor(store),
+      home: home,
+    ),
+    child: HomeScreen(store: store),
   );
 }

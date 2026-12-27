@@ -2,30 +2,41 @@
 
 **App name** (30 max): 29 Card Game: Offline, No Ads
 
-**Short description** (80 max): Play the Indian card game 29 with a computer partner. Offline, free, no ads.
+**Short description** (80 max): Play 29 offline with a partner you choose. Free, no ads, your house rules.
 
 **Full description**
 
-Play 29, the classic Indian trick-taking card game, any time and without a network.
+Play 29, the classic Indian trick-taking card game, with a partner you can choose. No ads, no internet, nothing locked.
 
-You and your partner take on two computer opponents. Bid on your first four cards, hide your trump, and win enough points to make your bid.
+YOUR PARTNER, YOUR WAY
+Pick a careful, balanced or bold partner. Whichever you choose, your partner always plays at full strength. The difficulty setting only changes your opponents.
 
-• Fully offline: play on a train, a flight or anywhere else
-• No ads, no sign-up, no data collected
-• Three levels: Easy, Medium and Hard
-• Computer players never peek at your cards
+FAIR CARDS YOU CAN CHECK
+Every deal is a plain random shuffle, and the computer players never see your cards. After each hand you can look at every card that was played.
+
+YOUR HOUSE RULES, FREE
+• King and Queen pair on or off
+• Double and redouble on or off
+• Dealer must bid 16 when everyone passes
+• Last trick point, for bids up to 29
+
+EASY ON THE EYES
+• Play sideways with big cards, or upright with one hand
+• Classic card faces or large print
+• Four table colours, and four suit colours that are easier to tell apart
+
+LEARN AS YOU PLAY
 • Five short lessons teach the game from scratch
-• Your match is saved automatically, so you can stop and continue
-• Quick (±3) or classic (±6) matches
-• Hidden trump, double and redouble, and the King-Queen pair
+• Tap Hint when you are not sure what to play
+• Easy, Medium and Hard opponents
 
-New to 29? The Jack is the highest card, then 9, Ace and 10. Start with "How to play" and you will be bidding in a few minutes.
+Your match saves itself, so you can stop and continue at any time. No sign-up, and no data collected.
 
 **Category:** Games > Card  **Price:** Free  **Contains ads:** No
 
 **Privacy policy:** https://github.com/GautamKunalRathore/29-card-game/blob/main/docs/privacy-policy.md
 
-**Graphics** (in `store/`): `icon.png` (512×512), `feature.png` (1024×500), and the numbered screenshots (1080×1920).
+**Graphics** (in `store/`): `icon.png` (512×512), `feature.png` (1024×500), and the numbered screenshots (1920×1080 and 1080×1920).
 
 ## App content answers
 

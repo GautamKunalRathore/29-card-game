@@ -12,15 +12,35 @@ enum Difficulty {
   final String label, blurb;
 }
 
+/// How much a computer player gambles when bidding and doubling.
+enum RiskStyle {
+  careful('Careful', 'Bids only with a strong hand and leaves your bids alone'),
+  balanced('Balanced', 'Bids what the cards are worth'),
+  bold('Bold', 'Bids high, competes and doubles more often');
+
+  const RiskStyle(this.label, this.blurb);
+  final String label, blurb;
+
+  /// Position in the sorted sample results used as the bidding limit.
+  double get _quantile => const [0.36, 0.5, 0.64][index];
+
+  /// Extra points needed before taking the bid from a partner.
+  int get _overPartner => const [5, 3, 2][index];
+  double get _doubleBelow => const [0.05, 0.12, 0.22][index];
+  double get _redoubleAbove => const [0.93, 0.85, 0.72][index];
+}
+
 /// Computer player.
 ///
 /// It never looks at hidden information. It deals the cards it cannot see at
 /// random (respecting what play has revealed), plays each layout to the end
 /// and picks the move that does best on average.
 class Ai {
-  Ai(this.level, [Random? random]) : _random = random ?? Random();
+  Ai(this.level, [Random? random, this.style = RiskStyle.balanced])
+    : _random = random ?? Random();
 
   final Difficulty level;
+  final RiskStyle style;
   final Random _random;
 
   int get _playSamples => switch (level) {
@@ -42,9 +62,13 @@ class Ai {
               .reduce((a, b) => a.strength < b.strength ? a : b),
         );
       case Phase.doubling:
-        g.answerDouble(level != Difficulty.easy && _makeChance(g) < 0.12);
+        g.answerDouble(
+          level != Difficulty.easy && _makeChance(g) < style._doubleBelow,
+        );
       case Phase.redoubling:
-        g.answerRedouble(level != Difficulty.easy && _makeChance(g) > 0.85);
+        g.answerRedouble(
+          level != Difficulty.easy && _makeChance(g) > style._redoubleAbove,
+        );
       case Phase.playing:
         final move = _choosePlay(g);
         move == null ? g.revealTrump() : g.play(move);
@@ -68,7 +92,9 @@ class Ai {
     final partnerHolds = g.holder >= 0 && teamOf(g.holder) == teamOf(me);
     // The dealer stretches a little rather than have the hand redealt.
     final rescue = g.holder < 0 && me == g.dealer;
-    final need = partnerHolds ? low + 3 : (rescue ? low - 2 : low);
+    final need = partnerHolds
+        ? low + style._overPartner
+        : (rescue ? low - 2 : low);
     limit >= need ? g.placeBid(low) : g.pass();
   }
 
@@ -93,8 +119,7 @@ class Ai {
       if (mean > bestMean) {
         bestMean = mean;
         best = suit;
-        // Points reached in roughly half of the layouts.
-        limit = results[(samples * 0.5).floor()];
+        limit = results[(samples * style._quantile).floor()];
       }
     }
     if (level == Difficulty.easy) limit += _random.nextInt(4) - 2;

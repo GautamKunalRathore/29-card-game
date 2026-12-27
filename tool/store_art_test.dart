@@ -10,13 +10,27 @@ import 'package:twentynine/engine/cards.dart';
 import 'package:twentynine/engine/game.dart';
 import 'package:twentynine/store.dart';
 import 'package:twentynine/ui/card_view.dart';
+import 'package:twentynine/ui/home_screen.dart';
 import 'package:twentynine/ui/learn_screen.dart';
+import 'package:twentynine/ui/settings_screen.dart';
 import 'package:twentynine/ui/table_screen.dart';
 import 'package:twentynine/ui/theme.dart';
 
 import '../test/support.dart';
 
 Future<void> shoot(WidgetTester tester, String name) async {
+  final context = tester.element(find.byType(RepaintBoundary).first);
+  await tester.runAsync(() async {
+    for (final rank in ['J', 'Q', 'K']) {
+      for (final suit in ['S', 'H', 'C', 'D']) {
+        await precacheImage(
+          AssetImage('assets/cards/$rank$suit.webp'),
+          context,
+        );
+      }
+    }
+  });
+  await tester.pump();
   debugDisableShadows = false;
   for (final e in find.byType(RepaintBoundary).evaluate()) {
     e.renderObject!.markNeedsPaint();
@@ -88,9 +102,15 @@ void main() {
 
   Widget art(Color? color, Widget child) => Directionality(
     textDirection: TextDirection.ltr,
-    child: RepaintBoundary(
-      key: const Key('art'),
-      child: ColoredBox(color: color ?? const Color(0x00000000), child: child),
+    child: Theme(
+      data: buildTheme(Look.of(TableTheme.night)),
+      child: RepaintBoundary(
+        key: const Key('art'),
+        child: ColoredBox(
+          color: color ?? const Color(0x00000000),
+          child: child,
+        ),
+      ),
     ),
   );
 
@@ -106,7 +126,7 @@ void main() {
     setScreen(tester, const Size(1024, 500));
     await tester.pumpWidget(
       art(
-        Palette.table,
+        const Color(0xFF1B2A4E),
         DefaultTextStyle(
           style: const TextStyle(fontFamily: 'PlusJakartaSans'),
           child: Stack(
@@ -156,13 +176,23 @@ void main() {
     await shoot(tester, 'feature');
   });
 
-  void screen(String name, Widget Function(Store) build, {int ms = 600}) {
+  void screen(
+    String name,
+    Widget Function(Store) build, {
+    Map<String, Object> settings = const {},
+    bool upright = false,
+  }) {
     testWidgets(name, (tester) async {
-      setScreen(tester, const Size(1080 / 2.625, 1920 / 2.625), ratio: 2.625);
-      final store = await testStore();
+      const long = 1920 / 2.4, short = 1080 / 2.4;
+      setScreen(
+        tester,
+        upright ? const Size(short, long) : const Size(long, short),
+        ratio: 2.4,
+      );
+      final store = await testStore({'difficulty': 'medium', ...settings});
       await tester.pumpWidget(app(store, home: build(store)));
-      await tester.pump(Duration(milliseconds: ms ~/ 2));
-      await tester.pump(Duration(milliseconds: ms ~/ 2));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
       await shoot(tester, name);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 5));
@@ -171,39 +201,42 @@ void main() {
 
   Widget table(Store store, bool Function(Game) stop) =>
       TableScreen(game: reach(stop), store: store, think: thinkInline);
+  bool midTrick(Game g) =>
+      g.actor == 0 &&
+      g.phase == Phase.playing &&
+      g.tricksDone == 2 &&
+      g.trick.length == 3 &&
+      g.legalCards.length > 1;
 
-  testWidgets('1_home', (tester) async {
-    setScreen(tester, const Size(1080 / 2.625, 1920 / 2.625), ratio: 2.625);
-    await tester.pumpWidget(app(await testStore()));
-    await shoot(tester, '1_home');
-  });
+  screen('1_play', (s) => table(s, (g) => midTrick(g) && g.bidder == 2));
   screen(
-    '2_play',
-    (s) => table(
-      s,
-      (g) =>
-          g.actor == 0 &&
-          g.phase == Phase.playing &&
-          g.tricksDone == 2 &&
-          g.trumpOpen &&
-          g.trick.length == 3 &&
-          g.legalCards.length > 1,
-    ),
-  );
-  screen(
-    '3_bidding',
+    '2_bidding',
     (s) => table(
       s,
       (g) => g.actor == 0 && g.phase == Phase.bidding && g.bid >= 17,
     ),
+    settings: {'theme': 'baize'},
   );
   screen(
-    '4_open_trump',
+    '3_open_trump',
     (s) => table(s, (g) => g.actor == 0 && g.canReveal && g.tricksDone == 1),
+    settings: {'theme': 'royal'},
   );
-  screen('5_learn', (_) => const LearnScreen());
   screen(
-    '6_result',
+    '4_upright',
+    (s) => table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen),
+    settings: {'theme': 'baize'},
+    upright: true,
+  );
+  screen('5_settings', (s) => SettingsScreen(store: s), upright: true);
+  screen('6_learn', (_) => const LearnScreen(), upright: true);
+  screen(
+    '7_home',
+    (s) => HomeScreen(store: s, think: thinkInline),
+    upright: true,
+  );
+  screen(
+    '8_result',
     (s) => table(
       s,
       (g) =>
@@ -211,5 +244,6 @@ void main() {
           teamOf(g.bidder) == 0 &&
           g.history.last.made,
     ),
+    settings: {'theme': 'charcoal'},
   );
 }

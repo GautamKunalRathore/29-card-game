@@ -33,13 +33,17 @@ void setScreen(WidgetTester tester, Size size, {double ratio = 1}) {
   addTearDown(tester.view.reset);
 }
 
-Widget app(Store store, {Widget? home, double textScale = 1}) => MaterialApp(
-  debugShowCheckedModeBanner: false,
-  theme: buildTheme(),
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context)
-        .copyWith(textScaler: TextScaler.linear(textScale)),
-    child: child!,
-  ),
-  home: home ?? HomeScreen(store: store, think: thinkInline),
-);
+Widget app(Store store, {Widget? home, double textScale = 1}) =>
+    ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: themeFor(store),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: home ?? HomeScreen(store: store, think: thinkInline),
+      ),
+    );

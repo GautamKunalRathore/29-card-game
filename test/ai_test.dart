@@ -33,4 +33,22 @@ void main() {
       driver.act(g);
     }
   });
+
+  test('a bold partner bids more often than a careful one', () {
+    int bids(RiskStyle style) {
+      var n = 0;
+      for (var seed = 0; seed < 150; seed++) {
+        final g = Game(dealer: 3, random: Random(seed));
+        Ai(Difficulty.hard, Random(seed), style).act(g);
+        if (g.bid > 0) n++;
+      }
+      return n;
+    }
+
+    final n = [for (final s in RiskStyle.values) bids(s)];
+    // ignore: avoid_print
+    print('opening bids out of 150: $n');
+    expect(n[0] + 15, lessThan(n[1]));
+    expect(n[1] + 15, lessThan(n[2]));
+  });
 }

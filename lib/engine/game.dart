@@ -41,6 +41,46 @@ class Play {
       Play(j[0] as int, PlayingCard(j[1] as int), j[2] == 1);
 }
 
+/// House rules, which differ from table to table.
+class Rules {
+  const Rules({
+    this.pair = true,
+    this.doubling = true,
+    this.dealerMustBid = false,
+    this.lastTrickPoint = false,
+  });
+
+  /// King and Queen of trump move the target by four.
+  final bool pair;
+  final bool doubling;
+
+  /// If the first three pass, the dealer plays at 16 instead of a redeal.
+  final bool dealerMustBid;
+
+  /// The last trick is worth one more point, making 29.
+  final bool lastTrickPoint;
+
+  Rules copyWith({
+    bool? pair,
+    bool? doubling,
+    bool? dealerMustBid,
+    bool? lastTrickPoint,
+  }) => Rules(
+    pair: pair ?? this.pair,
+    doubling: doubling ?? this.doubling,
+    dealerMustBid: dealerMustBid ?? this.dealerMustBid,
+    lastTrickPoint: lastTrickPoint ?? this.lastTrickPoint,
+  );
+
+  List<bool> toJson() => [pair, doubling, dealerMustBid, lastTrickPoint];
+  static Rules fromJson(List<dynamic> j) => Rules(
+    pair: j[0] as bool,
+    doubling: j[1] as bool,
+    dealerMustBid: j[2] as bool,
+    lastTrickPoint: j[3] as bool,
+  );
+}
+
 class HandResult {
   const HandResult({
     required this.hand,
@@ -81,17 +121,25 @@ class IllegalMove extends StateError {
 
 /// The complete rules and state of a 29 match. No Flutter dependencies.
 class Game {
-  Game({this.target = 6, int? dealer, Random? random})
-    : _random = random ?? Random() {
+  Game({
+    this.target = 6,
+    this.rules = const Rules(),
+    int? dealer,
+    Random? random,
+  }) : _random = random ?? Random() {
     this.dealer = dealer ?? _random.nextInt(4);
     _deal();
   }
 
-  Game._(this.target, this._random);
+  Game._(this.target, this.rules, this._random);
 
-  static const minBid = 16, maxBid = 28, pairShift = 4;
+  static const minBid = 16, pairShift = 4;
+
+  /// All the points in a hand, which is also the highest bid.
+  int get maxBid => rules.lastTrickPoint ? 29 : 28;
 
   final int target;
+  final Rules rules;
   final Random _random;
   List<int> scores = [0, 0];
   int dealer = 0;
@@ -138,6 +186,9 @@ class Game {
   List<Play> lastTrick = [];
   int lastWinner = -1;
   int tricksDone = 0;
+
+  /// Every finished trick of this hand, for looking back.
+  List<List<Play>> tricks = [];
   List<int> points = [0, 0];
 
   /// Bitmask of cards already played, and suits each seat has shown out of.
@@ -164,6 +215,7 @@ class Game {
     stake = 1;
     trick = [];
     lastTrick = [];
+    tricks = [];
     tricksDone = playedMask = 0;
     points = [0, 0];
     voids = [0, 0, 0, 0];
@@ -224,7 +276,12 @@ class Game {
     _require(phase == Phase.bidding, 'No auction');
     calls[actor] = -1;
     if (holder < 0) {
-      if (_entered == 4) return _void(VoidReason.allPassed);
+      if (_entered == 4) {
+        if (!rules.dealerMustBid) return _void(VoidReason.allPassed);
+        holder = actor;
+        bid = calls[actor] = minBid;
+        return _nextChallenger();
+      }
       actor = (dealer + ++_entered) % 4;
       return;
     }
@@ -252,6 +309,7 @@ class Game {
     hands[bidder].remove(card);
     indicator = card;
     trump = card.suit;
+    if (!rules.doubling) return _dealRest();
     phase = Phase.doubling;
     actor = nextSeat(bidder);
   }
@@ -392,11 +450,13 @@ class Game {
     final winner = winning(trick).seat;
     points[teamOf(winner)] += trick.fold(0, (sum, p) => sum + p.card.points);
     lastTrick = trick;
+    tricks.add(trick);
     lastWinner = winner;
     trick = [];
     tricksDone++;
+    if (tricksDone == 8 && rules.lastTrickPoint) points[teamOf(winner)]++;
     leader = actor = winner;
-    if (trumpOpen && pairSeat < 0) _checkPair(teamOf(winner));
+    if (rules.pair && trumpOpen && pairSeat < 0) _checkPair(teamOf(winner));
     if (tricksDone == 8) _finishHand();
   }
 
@@ -451,7 +511,7 @@ class Game {
   // --------------------------------------------------------- copy and saving
 
   /// Independent copy for the computer players to think with.
-  Game copy(Random random) => Game._(target, random)
+  Game copy(Random random) => Game._(target, rules, random)
     ..scores = List.of(scores)
     ..dealer = dealer
     ..handNo = handNo
@@ -477,6 +537,7 @@ class Game {
     ..mustTrump = mustTrump
     ..trick = List.of(trick)
     ..lastTrick = lastTrick
+    ..tricks = List.of(tricks)
     ..lastWinner = lastWinner
     ..tricksDone = tricksDone
     ..points = List.of(points)
@@ -486,6 +547,7 @@ class Game {
   Map<String, dynamic> toJson() => {
     'v': 1,
     'target': target,
+    'rules': rules.toJson(),
     'scores': scores,
     'dealer': dealer,
     'handNo': handNo,
@@ -514,6 +576,9 @@ class Game {
     'mustTrump': mustTrump,
     'trick': [for (final p in trick) p.toJson()],
     'lastTrick': [for (final p in lastTrick) p.toJson()],
+    'tricks': [
+      for (final t in tricks) [for (final p in t) p.toJson()],
+    ],
     'lastWinner': lastWinner,
     'tricksDone': tricksDone,
     'points': points,
@@ -532,7 +597,12 @@ class Game {
     List<Play> plays(String k) => [
       for (final p in j[k] as List) Play.fromJson(p as List),
     ];
-    return Game._(j['target'] as int, Random())
+    return Game._(
+        j['target'] as int,
+        // Matches saved by version 1.0 have no rules or trick list.
+        j['rules'] == null ? const Rules() : Rules.fromJson(j['rules'] as List),
+        Random(),
+      )
       ..scores = ints('scores')
       ..dealer = j['dealer'] as int
       ..handNo = j['handNo'] as int
@@ -565,6 +635,10 @@ class Game {
       ..mustTrump = j['mustTrump'] as bool
       ..trick = plays('trick')
       ..lastTrick = plays('lastTrick')
+      ..tricks = [
+        for (final t in j['tricks'] as List? ?? const [])
+          [for (final p in t as List) Play.fromJson(p as List)],
+      ]
       ..lastWinner = j['lastWinner'] as int
       ..tricksDone = j['tricksDone'] as int
       ..points = ints('points')
