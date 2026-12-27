@@ -89,6 +89,8 @@ class DeviceAudio extends GameAudio with WidgetsBindingObserver {
 
   @override
   void play(Sfx sound) {
+    // Each deal is a chance to start music that another app was in the way of.
+    if (sound == Sfx.shuffle) _syncMusic();
     final volume = store.effectsVolume * sound.gain;
     if (store.muted || volume == 0 || _background) return;
     final file = sound.files[_random.nextInt(sound.files.length)];

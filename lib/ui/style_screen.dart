@@ -29,13 +29,11 @@ class _Tile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.child,
-    this.width = 92,
   });
   final String label;
   final bool selected;
   final VoidCallback onTap;
   final Widget child;
-  final double width;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -47,7 +45,7 @@ class _Tile extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: width,
+        width: 92,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -88,7 +86,7 @@ class PresetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
     alignment: WrapAlignment.center,
-    spacing: 8,
+    spacing: 6,
     runSpacing: 12,
     children: [
       for (final p in LookPreset.values)
@@ -97,7 +95,6 @@ class PresetRow extends StatelessWidget {
           label: p.label,
           selected: p == store.preset,
           onTap: () => store.usePreset(p),
-          width: 104,
           child: _PresetTable(
             look: Look.of(p.table, cards: p.cards, backStyle: p.back),
           ),

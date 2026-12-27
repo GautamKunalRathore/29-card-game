@@ -211,8 +211,8 @@ class Look extends ThemeExtension<Look> {
   final Deck deck;
   final bool fourColours;
 
-  RadialGradient get felt =>
-      RadialGradient(radius: 1.1, colors: [panel, table, deep]);
+  /// Two colours only: a middle one shows as a faint ring on some phones.
+  RadialGradient get felt => RadialGradient(radius: 1.1, colors: [panel, deep]);
 
   /// Suit colour on a card of the chosen deck.
   Color onCard(Suit suit) => deck.suitColor(suit, four: fourColours);
