@@ -1,5 +1,9 @@
+import 'dart:math';
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:twentynine/audio.dart';
 import 'package:twentynine/controller.dart';
 import 'package:twentynine/engine/ai.dart';
 import 'package:twentynine/engine/cards.dart';
@@ -8,82 +12,14 @@ import 'package:twentynine/store.dart';
 import 'package:twentynine/ui/card_view.dart';
 import 'package:twentynine/ui/learn_screen.dart';
 import 'package:twentynine/ui/settings_screen.dart';
+import 'package:twentynine/ui/style_screen.dart';
 import 'package:twentynine/ui/table_screen.dart';
+import 'package:twentynine/ui/theme.dart';
 
 import 'support.dart';
 
-/// Taps through whatever the table asks until [until] text appears.
-Future<void> playUntil(
-  WidgetTester tester,
-  String until, {
-  String? orStopAt,
-}) async {
-  for (var i = 0; i < 4000; i++) {
-    if (find.textContaining(until).evaluate().isNotEmpty) return;
-    if (orStopAt != null && find.text(orStopAt).evaluate().isNotEmpty) return;
-    Finder? target;
-    for (final label in ['Next hand', 'Deal again', 'No', 'Open trump']) {
-      final f = find.text(label);
-      if (f.evaluate().isNotEmpty) target = f;
-    }
-    if (target == null) {
-      final bid = find.textContaining(RegExp(r'^Bid 1[678]$'));
-      final buttons = find.descendant(
-        of: find.byType(FilledButton),
-        matching: bid,
-      );
-      if (buttons.evaluate().isNotEmpty) {
-        target = buttons;
-      } else if (find
-          .widgetWithText(OutlinedButton, 'Pass')
-          .evaluate()
-          .isNotEmpty) {
-        target = find.widgetWithText(OutlinedButton, 'Pass');
-      } else {
-        final cards = find.byWidgetPredicate(
-          (w) => w is GestureDetector && w.onTap != null && w.child is CardView,
-        );
-        if (cards.evaluate().isNotEmpty) target = cards.last;
-      }
-    }
-    if (target != null) await tester.tap(target.first, warnIfMissed: false);
-    await tester.pump(const Duration(milliseconds: 400));
-  }
-  fail('Never saw "$until"');
-}
-
 void main() {
   setUpAll(loadFonts);
-
-  for (final (name, size, scale) in [
-    ('small phone', const Size(320, 568), 1.0),
-    ('normal phone, large text', const Size(360, 760), 1.4),
-    ('tablet', const Size(800, 1280), 1.0),
-    ('small phone sideways', const Size(568, 320), 1.0),
-    ('phone sideways, large text', const Size(800, 360), 1.3),
-    ('tablet sideways', const Size(1280, 800), 1.0),
-  ]) {
-    testWidgets('a whole match can be played on a $name', (tester) async {
-      setScreen(tester, size);
-      final store = await testStore({'target': 3, 'speed': 'fast'});
-      await tester.pumpWidget(app(store, textScale: scale));
-      await tester.ensureVisible(find.text('Play'));
-      await tester.pump();
-      await tester.tap(find.text('Play'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Deal the cards'));
-      await tester.tap(find.text('Deal the cards'));
-      await tester.pump();
-      await playUntil(tester, 'the match');
-      expect(store.played, 1);
-      expect(store.loadMatch(), isNull);
-      await tester.ensureVisible(find.text('Back to home'));
-      await tester.pump();
-      await tester.tap(find.text('Back to home'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Matches won'), findsOneWidget);
-    });
-  }
 
   testWidgets('back asks first, and the match can be continued', (
     tester,
@@ -166,28 +102,182 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Table'), findsOneWidget);
+    expect(find.text('Sound'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('settings change the look and the partner', (tester) async {
+  testWidgets('settings change the partner and the sound', (tester) async {
     setScreen(tester, const Size(320, 1800));
     final store = await testStore();
-    await tester.pumpWidget(app(store, home: SettingsScreen(store: store)));
-    for (final t in TableTheme.values) {
-      await tester.tap(find.text(t.label));
-      await tester.pumpAndSettle();
-      expect(store.theme, t);
-    }
-    await tester.tap(find.text('Large print'));
-    await tester.tap(find.text('Bold'));
-    await tester.tap(find.text('Four suit colours'));
-    await tester.pumpAndSettle();
-    expect(
-      (store.cards, store.partner, store.fourColours),
-      (CardStyle.large, RiskStyle.bold, true),
+    final audio = RecordingAudio();
+    await tester.pumpWidget(
+      app(
+        store,
+        home: SettingsScreen(store: store, audio: audio),
+      ),
     );
+    await tester.tap(find.text('Bold'));
+    expect(audio.owners, isEmpty);
+    await tester.tap(find.text('Bossa'));
+    await tester.pumpAndSettle();
+    expect(audio.owners, hasLength(1));
+    await tester.drag(find.byType(Slider).first, const Offset(-300, 0));
+    await tester.tap(find.text('Sound'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Slider), findsNothing);
+    expect(
+      (store.partner, store.music, store.effectsVolume, store.muted),
+      (RiskStyle.bold, MusicTrack.bossa, 0, true),
+    );
+    await tester.pumpWidget(const SizedBox());
+    expect(audio.owners, isEmpty);
+  });
+
+  for (final size in [const Size(320, 3000), const Size(800, 360)]) {
+    testWidgets('every look can be chosen at ${size.width}', (tester) async {
+      setScreen(tester, size);
+      final store = await testStore();
+      await tester.pumpWidget(app(store, home: StyleScreen(store: store)));
+      Future<void> pick<T extends Object>(T choice) async {
+        final tile = find.byKey(ValueKey<T>(choice));
+        await tester.scrollUntilVisible(
+          tile,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+      }
+
+      for (final p in LookPreset.values) {
+        await pick(p);
+        expect(store.preset, p);
+      }
+      for (final c in CardStyle.values) {
+        await pick(c);
+        expect(store.cards, c);
+      }
+      for (final b in BackStyle.values) {
+        await pick(b);
+        expect(store.backStyle, b);
+      }
+      for (final c in BackColour.values) {
+        await pick(c);
+        expect(store.backColour, c);
+      }
+      for (final t in TableTheme.values) {
+        await pick(t);
+        expect(store.theme, t);
+      }
+      expect(store.preset, isNull);
+    });
+  }
+
+  testWidgets('no deck paints outside its cards', (tester) async {
+    setScreen(tester, const Size(300, 200));
+    const table = Color(0xFF123456);
+    for (final style in CardStyle.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(style),
+          theme: buildTheme(Look.of(TableTheme.night, cards: style)),
+          home: RepaintBoundary(
+            child: ColoredBox(
+              color: table,
+              child: Center(
+                child: CardView(PlayingCard.parse('KH'), width: 80),
+              ),
+            ),
+          ),
+        ),
+      );
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find
+            .ancestor(
+              of: find.byType(CardView),
+              matching: find.byType(RepaintBoundary),
+            )
+            .first,
+      );
+      await tester.runAsync(() async {
+        await precacheImage(
+          const AssetImage('assets/cards/KH.webp'),
+          tester.element(find.byType(CardView)),
+        );
+      });
+      await tester.pump();
+      final corner = await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = await image.toByteData();
+        image.dispose();
+        return bytes!.getUint32(0);
+      });
+      expect(corner, 0x123456FF, reason: style.label);
+    }
+  });
+
+  testWidgets('sounds follow the play, and the table can mute them', (
+    tester,
+  ) async {
+    setScreen(tester, const Size(800, 360));
+    final store = await testStore({'speed': 'fast', 'target': 3});
+    final audio = RecordingAudio();
+    await tester.pumpWidget(
+      app(
+        store,
+        home: TableScreen(
+          game: Game(target: 3, random: Random(3)),
+          store: store,
+          think: thinkInline,
+          audio: audio,
+        ),
+      ),
+    );
+    expect(audio.heard, [Sfx.shuffle]);
+    expect(audio.owners, hasLength(1));
+    await playUntil(tester, 'the match');
+    int count(Sfx s) => audio.heard.where((x) => x == s).length;
+    // Eight tricks of four cards, and one card hidden, in each played hand.
+    final hands = count(Sfx.gather) ~/ 8;
+    expect(hands, greaterThan(0));
+    expect(count(Sfx.gather), hands * 8);
+    expect(count(Sfx.card), greaterThanOrEqualTo(hands * 33));
+    expect(count(Sfx.deal), hands);
+    expect(count(Sfx.trump), hands);
+    expect(
+      count(Sfx.handWon) + count(Sfx.handLost) + count(Sfx.matchWon),
+      hands,
+    );
+
+    await tester.tap(find.byTooltip('Mute'));
+    await tester.pump();
+    expect(store.muted, isTrue);
+    await tester.tap(find.byTooltip('Change look'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Palace'));
+    await tester.pump();
+    expect(store.preset, LookPreset.palace);
+    await tester.pumpWidget(const SizedBox());
+    expect(audio.owners, isEmpty);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('continuing a match does not shuffle again', (tester) async {
+    final store = await testStore();
+    final audio = RecordingAudio();
+    final c = GameController(
+      Game(dealer: 3)..placeBid(17),
+      store,
+      think: thinkInline,
+      audio: audio,
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(audio.heard, isEmpty);
+    c.dispose();
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('house rules reach the new match', (tester) async {

@@ -4,9 +4,13 @@ The Indian card game 29 for Android. Offline, free, no ads, no tracking. You and
 
 <img src="store/1_play.png" width="480" alt="A trick in progress, sideways">
 
-<img src="store/3_open_trump.png" width="480" alt="Choosing whether to open trump">
+<img src="store/2_palace.png" width="480" alt="The Palace look, choosing whether to open trump">
 
-- Play sideways or upright, with classic or large-print cards and four table colours
+<img src="store/3_midnight.png" width="480" alt="The Midnight look">
+
+- Play sideways or upright
+- Six ready-made looks, or mix six card faces, six backs and six tables yourself
+- Card sounds and quiet background music, each with its own volume, and a mute button at the table
 - Choose a careful, balanced or bold partner. Partner always plays at full strength; difficulty only changes your opponents
 - Hints, and a look at every card after each hand
 - House rules: pair, doubling, dealer must bid, last trick point
@@ -30,6 +34,7 @@ Regional rules differ. These are the defaults; four of them can be changed under
 | `lib/engine/game.dart` | All rules and match state, plain Dart |
 | `lib/engine/ai.dart` | Computer players. They sample the cards they can't see and never peek |
 | `lib/controller.dart` | Turn pacing, background thinking, autosave |
+| `lib/audio.dart` | Card sounds and background music |
 | `lib/store.dart` | Settings and saved match |
 | `lib/ui/` | Screens |
 | `tool/store_art_test.dart` | Renders the icon and store screenshots |
@@ -43,4 +48,4 @@ flutter build appbundle --release
 
 Release builds need `android/key.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. It is ignored by git. Never commit it or the keystore. Raise the number after `+` in `version:` in `pubspec.yaml` for every Play upload.
 
-Font: Plus Jakarta Sans, SIL Open Font License (`assets/fonts/OFL.txt`). Court card art: Byron Knoll, public domain, from [Vector-Playing-Cards](https://github.com/notpeter/Vector-Playing-Cards).
+Font: Plus Jakarta Sans, SIL Open Font License (`assets/fonts/OFL.txt`). Court card art: Byron Knoll, public domain, from [Vector-Playing-Cards](https://github.com/notpeter/Vector-Playing-Cards). Card sounds: [Kenney](https://kenney.nl), CC0. Music: "jazz improvisation looped" and "jazz aug 4 2021" by Alex McCulloch and "Bossa Nova" by Joth, all CC0.

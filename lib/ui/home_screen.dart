@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../audio.dart';
 import '../controller.dart';
 import '../engine/ai.dart';
 import '../engine/cards.dart';
@@ -8,6 +9,7 @@ import '../store.dart';
 import 'card_view.dart';
 import 'learn_screen.dart';
 import 'settings_screen.dart';
+import 'style_screen.dart';
 import 'table_screen.dart';
 import 'theme.dart';
 
@@ -16,9 +18,11 @@ class HomeScreen extends StatefulWidget {
     super.key,
     required this.store,
     this.think = thinkInBackground,
+    this.audio = const GameAudio(),
   });
   final Store store;
   final Think think;
+  final GameAudio audio;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -33,8 +37,14 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() {});
   }
 
-  void _play(Game game) =>
-      _open(TableScreen(game: game, store: store, think: widget.think));
+  void _play(Game game) => _open(
+    TableScreen(
+      game: game,
+      store: store,
+      think: widget.think,
+      audio: widget.audio,
+    ),
+  );
 
   Future<void> _newMatch() async {
     final start = await showModalBottomSheet<bool>(
@@ -54,13 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final look = context.look;
     return Scaffold(
       body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: const Alignment(0, -0.4),
-            radius: 1.1,
-            colors: [look.panel, look.table, look.deep],
-          ),
-        ),
+        decoration: BoxDecoration(gradient: look.felt),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -113,13 +117,21 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton(
-                      onPressed: () => _open(SettingsScreen(store: store)),
+                      onPressed: () => _open(StyleScreen(store: store)),
+                      child: const Text('Table and cards'),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => _open(
+                        SettingsScreen(store: store, audio: widget.audio),
+                      ),
                       child: const Text('Settings'),
                     ),
                     const SizedBox(height: 24),
                     Text(
                       store.played > 0
                           ? 'Matches won: ${store.won} of ${store.played}'
+                                '${store.streak > 1 ? ', ${store.streak} in a row' : ''}'
                           : 'Offline and free, with no ads',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: look.soft),

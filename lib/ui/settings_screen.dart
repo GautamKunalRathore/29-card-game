@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../audio.dart';
 import '../engine/ai.dart';
-import '../engine/cards.dart';
 import '../store.dart';
-import 'card_view.dart';
+import 'style_screen.dart';
 import 'theme.dart';
 
 /// A titled row of options, with an optional line explaining the choice.
@@ -119,9 +119,44 @@ Widget _switch(
   onChanged: onChanged,
 );
 
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.store});
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({
+    super.key,
+    required this.store,
+    this.audio = const GameAudio(),
+  });
   final Store store;
+  final GameAudio audio;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  Store get store => widget.store;
+
+  /// Music starts here only once it is being chosen or turned up or down.
+  late final _before = (store.music, store.musicVolume);
+
+  @override
+  void initState() {
+    super.initState();
+    _before;
+    store.addListener(_preview);
+  }
+
+  @override
+  void dispose() {
+    store.removeListener(_preview);
+    widget.audio.releaseMusic(this);
+    super.dispose();
+  }
+
+  void _preview() {
+    if ((store.music, store.musicVolume) != _before) {
+      widget.audio.requestMusic(this);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -136,40 +171,17 @@ class SettingsScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
               children: [
-                const _Preview(),
-                const SizedBox(height: 20),
-                const Text(
-                  'Table',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
+                SoundSettings(store: store, audio: widget.audio),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (final t in TableTheme.values)
-                      Expanded(
-                        child: _Swatch(
-                          theme: t,
-                          selected: t == store.theme,
-                          onTap: () => store.theme = t,
-                        ),
-                      ),
-                  ],
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => StyleScreen(store: store),
+                    ),
+                  ),
+                  child: const Text('Table and cards'),
                 ),
-                const SizedBox(height: 20),
-                Choice(
-                  title: 'Cards',
-                  values: CardStyle.values,
-                  value: store.cards,
-                  label: (c) => c.label,
-                  onChanged: (c) => store.cards = c,
-                ),
-                _switch(
-                  'Four suit colours',
-                  'Blue diamonds and green clubs, easier to tell apart',
-                  store.fourColours,
-                  (v) => store.fourColours = v,
-                ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 Choice(
                   title: 'Screen during a match',
                   values: Rotation.values,
@@ -231,70 +243,4 @@ class SettingsScreen extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _Preview extends StatelessWidget {
-  const _Preview();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: FittedBox(
-      child: Row(
-        children: [
-          for (final code in ['JS', '9H', 'AC', 'QD'])
-            Padding(
-              padding: const EdgeInsets.all(4),
-              child: CardView(PlayingCard.parse(code)),
-            ),
-          const Padding(padding: EdgeInsets.all(4), child: CardBack()),
-        ],
-      ),
-    ),
-  );
-}
-
-class _Swatch extends StatelessWidget {
-  const _Swatch({
-    required this.theme,
-    required this.selected,
-    required this.onTap,
-  });
-  final TableTheme theme;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = Look.of(theme);
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Column(
-            children: [
-              Container(
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(colors: [look.panel, look.deep]),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: selected ? Palette.us : look.line,
-                    width: selected ? 3 : 1,
-                  ),
-                ),
-                child: Container(width: 16, height: 23, color: look.back),
-              ),
-              const SizedBox(height: 4),
-              FittedBox(child: Text(theme.label)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

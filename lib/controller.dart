@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'audio.dart';
 import 'engine/ai.dart';
 import 'engine/cards.dart';
 import 'engine/game.dart';
@@ -41,8 +42,16 @@ class Hint {
 /// Paces a match: runs the computer players, pauses on finished tricks,
 /// and saves after every action.
 class GameController extends ChangeNotifier {
-  GameController(this.game, this.store, {this.think = thinkInBackground}) {
-    _run();
+  GameController(
+    this.game,
+    this.store, {
+    this.think = thinkInBackground,
+    this.audio = const GameAudio(),
+  }) {
+    // A match picked up half-way has already been dealt.
+    final fresh =
+        game.phase == Phase.bidding && game.calls.every((c) => c == 0);
+    fresh ? _begin() : _run();
   }
 
   static const you = 0, partner = 2;
@@ -50,6 +59,7 @@ class GameController extends ChangeNotifier {
   Game game;
   final Store store;
   final Think think;
+  final GameAudio audio;
 
   /// The finished trick, kept on the table for a moment.
   List<Play>? resting;
@@ -65,10 +75,12 @@ class GameController extends ChangeNotifier {
 
   int _moves = 0;
   bool _running = false;
+  bool _shuffling = false;
   bool _disposed = false;
   Timer? _noticeTimer;
 
-  bool get yourTurn => game.actor == you && resting == null;
+  bool get shuffling => _shuffling;
+  bool get yourTurn => game.actor == you && resting == null && !_shuffling;
   bool get handFinished => game.actor < 0 && resting == null;
 
   Future<void> _pause(int ms) => Future<void>.delayed(
@@ -88,7 +100,21 @@ class GameController extends ChangeNotifier {
   void nextHand() {
     if (!handFinished || game.phase == Phase.matchOver) return;
     game.nextHand();
+    _begin();
+  }
+
+  /// Another match straight away, with the settings as they are now.
+  void playAgain() {
+    if (!handFinished || game.phase != Phase.matchOver) return;
+    game = Game(target: store.target, rules: store.rules);
+    _begin();
+  }
+
+  /// Starts a newly dealt hand.
+  void _begin() {
     notice = null;
+    _shuffling = true;
+    audio.play(Sfx.shuffle);
     store.save(game);
     notifyListeners();
     _run();
@@ -144,16 +170,24 @@ class GameController extends ChangeNotifier {
   Future<void> _run() async {
     if (_running) return;
     _running = true;
+    if (_shuffling) {
+      await _pause(900);
+      _shuffling = false;
+      if (_disposed) return;
+      notifyListeners();
+    }
     while (!_disposed) {
       if (resting != null) {
         await _pause(1100);
         if (_disposed) return;
         gathering = true;
+        audio.play(Sfx.gather);
         notifyListeners();
         await _pause(320);
         if (_disposed) return;
         resting = null;
         gathering = false;
+        if (game.actor < 0) _handSound();
         notifyListeners();
         continue;
       }
@@ -183,15 +217,30 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Your very last card plays itself.
+  /// Your very last card plays itself, unless opening trump is a choice.
   bool get _onlyOneCard =>
       game.phase == Phase.playing &&
       game.tricksDone == 7 &&
-      game.hands[you].length == 1;
+      game.hands[you].length == 1 &&
+      !game.canReveal;
+
+  void _handSound() {
+    if (game.winner == teamOf(you)) return audio.play(Sfx.matchWon);
+    final last = game.history.last;
+    final good = (teamOf(last.bidder) == teamOf(you)) == last.made;
+    audio.play(good ? Sfx.handWon : Sfx.handLost);
+  }
 
   void _changed(_Snapshot before) {
     _moves++;
     hint = null;
+    if (game.playedMask != before.played || before.phase == Phase.chooseTrump) {
+      audio.play(Sfx.card);
+    }
+    if (game.phase == Phase.playing && before.phase != Phase.playing) {
+      audio.play(Sfx.deal);
+    }
+    if (game.trumpOpen && !before.trumpOpen) audio.play(Sfx.trump);
     if (game.tricksDone > before.tricks) resting = game.lastTrick;
     if (game.pairSeat >= 0 && before.pairSeat < 0) {
       _announce(
@@ -232,11 +281,14 @@ class GameController extends ChangeNotifier {
 
 class _Snapshot {
   _Snapshot(Game g)
-    : tricks = g.tricksDone,
+    : phase = g.phase,
+      played = g.playedMask,
+      tricks = g.tricksDone,
       trumpOpen = g.trumpOpen,
       pairSeat = g.pairSeat,
       stake = g.stake;
-  final int tricks, pairSeat, stake;
+  final Phase phase;
+  final int played, tricks, pairSeat, stake;
   final bool trumpOpen;
 }
 

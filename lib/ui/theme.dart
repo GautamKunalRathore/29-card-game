@@ -8,6 +8,8 @@ abstract final class Palette {
   static const text = Color(0xFFF7F2E7);
   static const us = Color(0xFFFFB938);
   static const them = Color(0xFFFFA0AC);
+
+  /// Small light chips on the table, and what is printed on them.
   static const card = Color(0xFFFFFEFA);
   static const black = Color(0xFF1C2438);
   static const red = Color(0xFFC8233A);
@@ -18,7 +20,101 @@ abstract final class Palette {
 
 Color teamColor(int team) => team == 0 ? Palette.us : Palette.them;
 
-/// The chosen table: its colours, card back and card faces.
+/// How a deck's faces are printed.
+class Deck {
+  const Deck({
+    this.paper = const Color(0xFFFFFEFA),
+    this.black = Palette.black,
+    this.red = Palette.red,
+    this.clubs = const Color(0xFF14733C),
+    this.diamonds = const Color(0xFF1F5FC4),
+    this.large = false,
+    this.solid = false,
+    this.frame,
+    this.art,
+  });
+
+  final Color paper, black, red;
+
+  /// Used for clubs and diamonds when four suit colours are on.
+  final Color clubs, diamonds;
+
+  /// One big index and suit instead of the traditional layout.
+  final bool large;
+
+  /// The suit colour fills the card and the marks are white.
+  final bool solid;
+
+  /// Ornamental border colour, if the deck has one.
+  final Color? frame;
+
+  /// Recolours the Jack, Queen and King pictures to suit the paper.
+  final ColorFilter? art;
+
+  // Matrices rather than a multiply blend, which would also paint the empty
+  // space around the picture.
+  static const _onDark = ColorFilter.matrix([
+    0.506, -1.261, -0.127, 0, 255, //
+    -0.371, -0.374, -0.125, 0, 255,
+    -0.341, -1.144, 0.685, 0, 255,
+    0, 0, 0, 1, 0,
+  ]);
+
+  static Deck of(CardStyle style) => switch (style) {
+    CardStyle.classic => const Deck(),
+    CardStyle.large => const Deck(large: true),
+    CardStyle.royal => const Deck(
+      paper: Color(0xFFFFF6DE),
+      black: Color(0xFF16305E),
+      red: Color(0xFF99173A),
+      frame: Color(0xFFBF8F2C),
+      art: ColorFilter.matrix([
+        1, 0, 0, 0, 0, //
+        0, 0.965, 0, 0, 0,
+        0, 0, 0.871, 0, 0,
+        0, 0, 0, 1, 0,
+      ]),
+    ),
+    CardStyle.vintage => const Deck(
+      paper: Color(0xFFF0DFB8),
+      black: Color(0xFF38291E),
+      red: Color(0xFF9A2D1C),
+      clubs: Color(0xFF3F5A24),
+      diamonds: Color(0xFF2C5168),
+      art: ColorFilter.matrix([
+        0.941, 0, 0, 0, 0, //
+        0, 0.875, 0, 0, 0,
+        0, 0, 0.722, 0, 0,
+        0, 0, 0, 1, 0,
+      ]),
+    ),
+    CardStyle.midnight => const Deck(
+      paper: Color(0xFF1E2233),
+      black: Color(0xFFF0F2FA),
+      red: Color(0xFFFF7D88),
+      clubs: Color(0xFF74DCA0),
+      diamonds: Color(0xFF86B9FF),
+      art: _onDark,
+    ),
+    CardStyle.solid => const Deck(
+      black: Color(0xFF262D42),
+      red: Color(0xFFC0283D),
+      clubs: Color(0xFF15703F),
+      diamonds: Color(0xFF2360B8),
+      large: true,
+      solid: true,
+    ),
+  };
+
+  Color suitColor(Suit suit, {required bool four}) => switch (suit) {
+    Suit.spades => black,
+    Suit.hearts => red,
+    Suit.clubs => four || solid ? clubs : black,
+    Suit.diamonds => four || solid ? diamonds : red,
+  };
+}
+
+/// The chosen table, deck and card back.
 class Look extends ThemeExtension<Look> {
   const Look({
     required this.table,
@@ -27,13 +123,16 @@ class Look extends ThemeExtension<Look> {
     required this.line,
     required this.soft,
     required this.back,
-    this.largePrint = false,
+    this.backStyle = BackStyle.lattice,
+    this.deck = const Deck(),
     this.fourColours = false,
   });
 
   factory Look.of(
     TableTheme theme, {
-    bool largePrint = false,
+    CardStyle cards = CardStyle.classic,
+    BackStyle backStyle = BackStyle.lattice,
+    BackColour backColour = BackColour.match,
     bool fourColours = false,
   }) {
     final (table, deep, panel, line, soft, back) = switch (theme) {
@@ -69,6 +168,22 @@ class Look extends ThemeExtension<Look> {
         0xFFC3C7CE,
         0xFF1F6F78,
       ),
+      TableTheme.walnut => (
+        0xFF4A2E1D,
+        0xFF2B190E,
+        0xFF63402A,
+        0xFF94694B,
+        0xFFE6D2C1,
+        0xFF1F5A4B,
+      ),
+      TableTheme.lagoon => (
+        0xFF0F4C5C,
+        0xFF072E39,
+        0xFF176577,
+        0xFF3C8C9E,
+        0xFFBBDCE3,
+        0xFF8C3B6B,
+      ),
     };
     return Look(
       table: Color(table),
@@ -76,21 +191,34 @@ class Look extends ThemeExtension<Look> {
       panel: Color(panel),
       line: Color(line),
       soft: Color(soft),
-      back: Color(back),
-      largePrint: largePrint,
+      back: backColour.value == null ? Color(back) : Color(backColour.value!),
+      backStyle: backStyle,
+      deck: Deck.of(cards),
       fourColours: fourColours,
     );
   }
 
-  final Color table, deep, panel, line, soft, back;
-  final bool largePrint, fourColours;
+  factory Look.from(Store store) => Look.of(
+    store.theme,
+    cards: store.cards,
+    backStyle: store.backStyle,
+    backColour: store.backColour,
+    fourColours: store.fourColours,
+  );
 
-  Color suitColor(Suit suit) => switch (suit) {
-    Suit.spades => Palette.black,
-    Suit.hearts => Palette.red,
-    Suit.clubs => fourColours ? const Color(0xFF14733C) : Palette.black,
-    Suit.diamonds => fourColours ? const Color(0xFF1F5FC4) : Palette.red,
-  };
+  final Color table, deep, panel, line, soft, back;
+  final BackStyle backStyle;
+  final Deck deck;
+  final bool fourColours;
+
+  RadialGradient get felt =>
+      RadialGradient(radius: 1.1, colors: [panel, table, deep]);
+
+  /// Suit colour on a card of the chosen deck.
+  Color onCard(Suit suit) => deck.suitColor(suit, four: fourColours);
+
+  /// Suit colour on the small light chips around the table.
+  Color onChip(Suit suit) => const Deck().suitColor(suit, four: fourColours);
 
   @override
   Look copyWith() => this;
@@ -102,14 +230,6 @@ class Look extends ThemeExtension<Look> {
 extension LookContext on BuildContext {
   Look get look => Theme.of(this).extension<Look>()!;
 }
-
-ThemeData themeFor(Store store) => buildTheme(
-  Look.of(
-    store.theme,
-    largePrint: store.cards == CardStyle.large,
-    fourColours: store.fourColours,
-  ),
-);
 
 ThemeData buildTheme(Look look) {
   final scheme = ColorScheme.dark(
@@ -160,6 +280,7 @@ ThemeData buildTheme(Look look) {
         padding: const EdgeInsets.symmetric(horizontal: 6),
       ),
     ),
+    sliderTheme: SliderThemeData(inactiveTrackColor: look.line),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: look.deep,
       showDragHandle: true,

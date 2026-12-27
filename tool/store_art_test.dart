@@ -9,10 +9,11 @@ import 'package:twentynine/engine/ai.dart';
 import 'package:twentynine/engine/cards.dart';
 import 'package:twentynine/engine/game.dart';
 import 'package:twentynine/store.dart';
+import 'package:twentynine/ui/card_back.dart';
 import 'package:twentynine/ui/card_view.dart';
 import 'package:twentynine/ui/home_screen.dart';
 import 'package:twentynine/ui/learn_screen.dart';
-import 'package:twentynine/ui/settings_screen.dart';
+import 'package:twentynine/ui/style_screen.dart';
 import 'package:twentynine/ui/table_screen.dart';
 import 'package:twentynine/ui/theme.dart';
 
@@ -201,6 +202,11 @@ void main() {
 
   Widget table(Store store, bool Function(Game) stop) =>
       TableScreen(game: reach(stop), store: store, think: thinkInline);
+  Map<String, Object> look(LookPreset p) => {
+    'theme': p.table.name,
+    'cards': p.cards.name,
+    'backStyle': p.back.name,
+  };
   bool midTrick(Game g) =>
       g.actor == 0 &&
       g.phase == Phase.playing &&
@@ -210,40 +216,89 @@ void main() {
 
   screen('1_play', (s) => table(s, (g) => midTrick(g) && g.bidder == 2));
   screen(
-    '2_bidding',
+    '2_palace',
+    (s) => table(s, (g) => g.actor == 0 && g.canReveal && g.tricksDone == 1),
+    settings: look(LookPreset.palace),
+  );
+  screen(
+    '3_midnight',
+    (s) => table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen),
+    settings: look(LookPreset.midnight),
+  );
+  screen(
+    '4_bidding',
     (s) => table(
       s,
       (g) => g.actor == 0 && g.phase == Phase.bidding && g.bid >= 17,
     ),
-    settings: {'theme': 'baize'},
+    settings: look(LookPreset.heirloom),
   );
+  screen('5_looks', (s) => StyleScreen(store: s), upright: true);
   screen(
-    '3_open_trump',
-    (s) => table(s, (g) => g.actor == 0 && g.canReveal && g.tricksDone == 1),
-    settings: {'theme': 'royal'},
-  );
-  screen(
-    '4_upright',
+    '6_upright',
     (s) => table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen),
-    settings: {'theme': 'baize'},
+    settings: look(LookPreset.club),
     upright: true,
   );
-  screen('5_settings', (s) => SettingsScreen(store: s), upright: true);
-  screen('6_learn', (_) => const LearnScreen(), upright: true);
+  screen('7_learn', (_) => const LearnScreen(), upright: true);
   screen(
-    '7_home',
+    '8_home',
     (s) => HomeScreen(store: s, think: thinkInline),
     upright: true,
   );
-  screen(
-    '8_result',
-    (s) => table(
-      s,
-      (g) =>
-          g.phase == Phase.handOver &&
-          teamOf(g.bidder) == 0 &&
-          g.history.last.made,
-    ),
-    settings: {'theme': 'charcoal'},
-  );
+
+  // Not for the store: every deck and back side by side, for checking by eye.
+  testWidgets('decks', (tester) async {
+    setScreen(tester, const Size(1090, 1120));
+    Widget row(List<Widget> cards) => Padding(
+      padding: const EdgeInsets.all(5),
+      child: Row(
+        children: [
+          for (final c in cards)
+            Padding(padding: const EdgeInsets.all(3), child: c),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      art(
+        const Color(0xFF14573D),
+        Column(
+          children: [
+            for (final style in CardStyle.values)
+              Theme(
+                data: buildTheme(Look.of(TableTheme.baize, cards: style)),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: row([
+                    for (final code in [
+                      'JS',
+                      'QH',
+                      'KC',
+                      'JD',
+                      'AS',
+                      '10H',
+                      '9C',
+                      '8D',
+                      '7S',
+                      'KH',
+                    ])
+                      CardView(PlayingCard.parse(code), width: 100),
+                  ]),
+                ),
+              ),
+            row([
+              for (final b in BackStyle.values) CardBack(width: 100, style: b),
+              for (final c in BackColour.values.skip(2))
+                CardBack(
+                  width: 100,
+                  style: BackStyle.mandala,
+                  color: Color(c.value!),
+                ),
+            ]),
+          ],
+        ),
+      ),
+    );
+    await shoot(tester, '../build/decks');
+  });
 }

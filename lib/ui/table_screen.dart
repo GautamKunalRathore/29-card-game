@@ -3,15 +3,19 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../audio.dart';
 import '../controller.dart';
 import '../engine/cards.dart';
 import '../engine/game.dart';
 import '../store.dart';
+import 'card_back.dart';
 import 'card_view.dart';
+import 'celebration.dart';
 import 'home_screen.dart';
 import 'learn_screen.dart';
 import 'review_sheet.dart';
 import 'settings_screen.dart';
+import 'style_screen.dart';
 import 'theme.dart';
 
 const _you = GameController.you;
@@ -22,10 +26,12 @@ class TableScreen extends StatefulWidget {
     required this.game,
     required this.store,
     this.think = thinkInBackground,
+    this.audio = const GameAudio(),
   });
   final Game game;
   final Store store;
   final Think think;
+  final GameAudio audio;
 
   @override
   State<TableScreen> createState() => _TableScreenState();
@@ -36,6 +42,7 @@ class _TableScreenState extends State<TableScreen> {
     widget.game,
     widget.store,
     think: widget.think,
+    audio: widget.audio,
   );
   Rotation? _applied;
 
@@ -44,10 +51,12 @@ class _TableScreenState extends State<TableScreen> {
     super.initState();
     widget.store.addListener(_applyRotation);
     _applyRotation();
+    widget.audio.requestMusic(this);
   }
 
   @override
   void dispose() {
+    widget.audio.releaseMusic(this);
     widget.store.removeListener(_applyRotation);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -113,7 +122,7 @@ class _TableScreenState extends State<TableScreen> {
   void _review() => _sheet(ReviewSheet(game: controller.game));
   void _settings() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => SettingsScreen(store: widget.store),
+      builder: (_) => SettingsScreen(store: widget.store, audio: widget.audio),
     ),
   );
 
@@ -127,12 +136,7 @@ class _TableScreenState extends State<TableScreen> {
       },
       child: Scaffold(
         body: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              radius: 1.1,
-              colors: [look.panel, look.table, look.deep],
-            ),
-          ),
+          decoration: BoxDecoration(gradient: look.felt),
           child: SafeArea(
             child: ListenableBuilder(
               listenable: Listenable.merge([controller, widget.store]),
@@ -157,6 +161,34 @@ class _TableScreenState extends State<TableScreen> {
     onPressed: _leave,
     tooltip: 'Leave match',
     icon: const Icon(Icons.arrow_back),
+  );
+
+  void _looks() => _sheet(
+    LookSheet(
+      store: widget.store,
+      onMore: () => Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => StyleScreen(store: widget.store),
+        ),
+      ),
+    ),
+  );
+
+  Widget get _quick => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(
+        onPressed: _looks,
+        tooltip: 'Change look',
+        icon: const Icon(Icons.palette_outlined),
+      ),
+      IconButton(
+        onPressed: () => widget.store.muted = !widget.store.muted,
+        tooltip: widget.store.muted ? 'Sound on' : 'Mute',
+        icon: Icon(widget.store.muted ? Icons.volume_off : Icons.volume_up),
+      ),
+      _menu,
+    ],
   );
 
   Widget get _menu => PopupMenuButton<VoidCallback>(
@@ -187,17 +219,19 @@ class _TableScreenState extends State<TableScreen> {
             Expanded(
               child: InkWell(
                 onTap: _scores,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _Score(game: g, team: 0),
-                    const SizedBox(width: 32),
-                    _Score(game: g, team: 1),
-                  ],
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    children: [
+                      _Score(game: g, team: 0),
+                      const SizedBox(width: 20),
+                      _Score(game: g, team: 1),
+                    ],
+                  ),
                 ),
               ),
             ),
-            _menu,
+            _quick,
           ],
         ),
         Padding(
@@ -246,7 +280,7 @@ class _TableScreenState extends State<TableScreen> {
                 ),
               ),
               Expanded(child: _ContractBar(game: g)),
-              _menu,
+              _quick,
             ],
           ),
         ),
@@ -787,6 +821,8 @@ class _ActionAreaState extends State<_ActionArea> {
         ? '${seatName(g.lastWinner)} ${g.lastWinner == _you ? 'win' : 'wins'} the trick'
         : g.actor < 0
         ? ''
+        : c.shuffling
+        ? 'Shuffling'
         : switch (g.phase) {
             Phase.chooseTrump => '${seatName(g.actor)} is choosing trump',
             Phase.doubling => '${seatName(g.actor)} may double',
@@ -968,6 +1004,8 @@ class _HandState extends State<_Hand> {
     final choosing = c.yourTurn && g.phase == Phase.chooseTrump;
     final playing = c.yourTurn && g.phase == Phase.playing;
     final legal = playing ? g.legalCards : const <PlayingCard>[];
+    // A card picked by a first tap is let go once it cannot be used.
+    if (!choosing && !legal.contains(_picked)) _picked = null;
     final hidden = g.bidder == _you ? g.indicator : null;
     final count = hand.length + (hidden == null ? 0 : 1);
     final lift = width * 0.16;
@@ -981,6 +1019,7 @@ class _HandState extends State<_Hand> {
         return SizedBox(
           height: _Hand.heightFor(width),
           child: Stack(
+            clipBehavior: Clip.none,
             children: [
               if (hidden != null)
                 Positioned(
@@ -1000,6 +1039,7 @@ class _HandState extends State<_Hand> {
                       : 0,
                   child: _DealIn(
                     order: i,
+                    dealer: g.dealer,
                     child: Semantics(
                       button: choosing || legal.contains(card),
                       child: GestureDetector(
@@ -1028,10 +1068,14 @@ class _HandState extends State<_Hand> {
   }
 }
 
-/// New cards rise into the hand one after another.
+/// New cards fly in one after another from whoever is dealing.
 class _DealIn extends StatelessWidget {
-  const _DealIn({required this.order, required this.child});
-  final int order;
+  const _DealIn({
+    required this.order,
+    required this.dealer,
+    required this.child,
+  });
+  final int order, dealer;
   final Widget child;
 
   @override
@@ -1045,7 +1089,14 @@ class _DealIn extends StatelessWidget {
       builder: (context, t, child) => Opacity(
         opacity: t,
         child: Transform.translate(
-          offset: Offset(0, 40 * (1 - t)),
+          offset:
+              const [
+                Offset(0, 70),
+                Offset(260, -120),
+                Offset(0, -220),
+                Offset(-260, -120),
+              ][dealer] *
+              (1 - t),
           child: child,
         ),
       ),
@@ -1086,7 +1137,7 @@ class _HiddenTrump extends StatelessWidget {
                     fontSize: width * 0.23,
                     height: 1.05,
                     fontWeight: FontWeight.w800,
-                    color: context.look.suitColor(card.suit),
+                    color: context.look.onChip(card.suit),
                   ),
                 ),
                 SuitIcon(card.suit, size: width * 0.2),
@@ -1129,13 +1180,13 @@ class _HandOver extends StatelessWidget {
           '${team == 0 ? 'Us' : 'Them'} ${signed(h.delta)}.';
       if (g.phase == Phase.matchOver) {
         title = g.winner == 0 ? 'You win the match!' : 'They win the match';
-        button = 'Back to home';
+        button = 'Play again';
       } else {
         title = h.made ? '$side made the bid' : '$side missed the bid';
         button = 'Next hand';
       }
     }
-    return Center(
+    final result = Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
         child: Column(
@@ -1169,9 +1220,11 @@ class _HandOver extends StatelessWidget {
                     onPressed: onReview,
                     child: const Text('See every card'),
                   ),
+                if (g.phase == Phase.matchOver)
+                  OutlinedButton(onPressed: onHome, child: const Text('Home')),
                 FilledButton(
                   onPressed: g.phase == Phase.matchOver
-                      ? onHome
+                      ? controller.playAgain
                       : controller.nextHand,
                   child: Text(button),
                 ),
@@ -1181,6 +1234,14 @@ class _HandOver extends StatelessWidget {
         ),
       ),
     );
+    return g.winner == 0
+        ? Stack(
+            children: [
+              const Positioned.fill(child: Celebration()),
+              result,
+            ],
+          )
+        : result;
   }
 }
 

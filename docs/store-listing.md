@@ -2,7 +2,7 @@
 
 **App name** (30 max): 29 Card Game: Offline, No Ads
 
-**Short description** (80 max): Play 29 offline with a partner you choose. Free, no ads, your house rules.
+**Short description** (80 max): Play 29 offline with a partner and cards you choose. Free, with no ads.
 
 **Full description**
 
@@ -20,10 +20,15 @@ YOUR HOUSE RULES, FREE
 • Dealer must bid 16 when everyone passes
 • Last trick point, for bids up to 29
 
-EASY ON THE EYES
+MAKE THE TABLE YOURS
+• Six ready-made looks: Club, Palace, Midnight, Heirloom, Monsoon and Easy read
+• Or mix your own from six card faces, six card backs and six tables, all free
+• Large-print cards, and four suit colours that are easier to tell apart
 • Play sideways with big cards, or upright with one hand
-• Classic card faces or large print
-• Four table colours, and four suit colours that are easier to tell apart
+
+SOUNDS LIKE A REAL TABLE
+• Hear the shuffle, the deal and every card played
+• Three quiet background tracks, with separate volumes and a mute button
 
 LEARN AS YOU PLAY
 • Five short lessons teach the game from scratch
