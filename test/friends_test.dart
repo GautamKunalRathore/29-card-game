@@ -235,6 +235,51 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a guest shows trump with a tap, and everybody sees who did', (
+    tester,
+  ) async {
+    await open(tester);
+    for (final name in ['Asha', 'Ravi', 'Kiran']) {
+      await join(tester, name);
+    }
+    host.start();
+    await tester.pump(const Duration(milliseconds: 100));
+    final everyone = [
+      host.controller!,
+      for (final g in guests.values) g.controller!,
+    ];
+    GuestController? shower;
+    for (var i = 0; shower == null; i++) {
+      expect(i, lessThan(6000));
+      final g = host.controller!.game;
+      if (g.phase == Phase.matchOver) host.controller!.playAgain();
+      for (final c in guests.values.map((g) => g.controller!)) {
+        if (c.mayShowTrump) shower = c;
+      }
+      if (shower == null) await everyonePlays(tester);
+    }
+    expect(shower.game.trumpOpen, isFalse);
+    // A tap where it is not allowed only says so.
+    final other = everyone.firstWhere((c) => c != shower);
+    other.tapTrump();
+    expect(other.notice, isNotNull);
+    expect(host.controller!.game.trumpOpen, isFalse);
+
+    shower.tapTrump();
+    await tester.pump(const Duration(milliseconds: 100));
+    for (final c in everyone) {
+      expect((c.game.trumpOpen, c.showingTrump), (true, true));
+      expect(c.yourTurn, isFalse, reason: 'everybody looks first');
+      expect(
+        c.seats.name(c.trumpShownBy),
+        c == shower ? 'You' : host.names[_seatOf(host, shower, guests)],
+      );
+    }
+    await tester.pump(const Duration(seconds: 2));
+    expect(everyone.map((c) => c.showingTrump), everyElement(isFalse));
+    await close(tester);
+  });
+
   testWidgets('with one friend, the computer takes the empty seats', (
     tester,
   ) async {
@@ -511,6 +556,14 @@ void main() {
   });
 }
 
+/// Where the player with the table [c] sits at the host's table.
+int _seatOf(HostTable host, GuestController c, Map<String, GuestTable> guests) {
+  final name = guests.entries.singleWhere((e) => e.value.controller == c).key;
+  return host.friends.entries
+      .singleWhere((e) => e.value.id.startsWith(name))
+      .key;
+}
+
 const _viewKeys = {
   't',
   'n',
@@ -521,5 +574,6 @@ const _viewKeys = {
   'rest',
   'gather',
   'pair',
+  'trump',
   'problem',
 };

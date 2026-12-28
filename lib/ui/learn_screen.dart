@@ -59,15 +59,16 @@ const lessons = [
     right: {'JC', '9C'},
     why:
         'Clubs: you hold the two strongest. With weak cards, let your 7th '
-        'card decide instead. It lies face down until trump is opened.',
+        'card decide instead. It lies face down until trump is shown.',
   ),
   Lesson(
-    title: 'Opening trump',
+    title: 'Showing trump',
     text:
-        "Trump stays secret and has no power until it is opened. If you can't "
-        'follow suit you may open it. You must then play a trump if you have '
-        'one. From then on, any trump beats every other suit.',
-    question: 'You opened trump and it is diamonds. Which card may you play?',
+        "Trump stays secret and has no power until it is shown. If you can't "
+        'follow suit you may tap Show trump, or trump itself. You must then '
+        'play a trump if you have one. From then on, any trump beats every '
+        'other suit.',
+    question: 'You showed trump and it is diamonds. Which card may you play?',
     table: ['JH', '9H'],
     cards: ['JS', '7D', 'AC', '9S'],
     right: {'7D'},
@@ -76,7 +77,7 @@ const lessons = [
   Lesson(
     title: 'The pair',
     text:
-        'King and Queen of trump in one hand are a pair. Once trump is open '
+        'King and Queen of trump in one hand are a pair. Once trump is shown '
         'and your side has won a round, tap Show pair on your turn. If the '
         'bidding side shows it, the bid drops by 4, but never below 16. If '
         'the other side shows it, the bid goes up by 4.',
@@ -266,14 +267,14 @@ const _rules = [
   (
     'Trump',
     'The winning bidder picks a suit in secret. No card is put away, and '
-        'only the bidder knows the suit until trump is opened.',
+        'only the bidder knows the suit until trump is shown.',
   ),
   (
     '7th card',
     'With weak cards, or after a bluff, the bidder can let their 7th card '
         'decide: the third card of the second deal. It lies face down, only '
         'the bidder may look at it, and it cannot be played until trump is '
-        'opened. Then it goes back to their hand.',
+        'shown. Then it goes back to their hand.',
   ),
   (
     'Double and redouble',
@@ -293,18 +294,19 @@ const _rules = [
     'Playing',
     "The player on the dealer's right leads. Follow suit if you can. The "
         'highest card of the suit led wins, unless a trump is played after '
-        'trump is open. The winner leads the next round.',
+        'trump is shown. The winner leads the next round.',
   ),
   (
-    'Opening trump',
-    "If you can't follow suit you may open trump, or simply play another "
-        'card. If you open it you must play a trump if you have one. Trump '
-        'cards played earlier in the round do not count as trumps.',
+    'Showing trump',
+    "If you can't follow suit you may show trump, or simply play another "
+        'card. Tap Show trump, or trump itself in its corner. If you show it '
+        'you must play a trump if you have one. Trump cards played earlier in '
+        'the round do not count as trumps.',
   ),
   (
-    'If nobody opens it',
-    'If trump is still closed after 8 rounds, the hand is cancelled and '
-        "nobody scores. A 7th card opens by itself when it is the bidder's "
+    'If nobody shows it',
+    'If trump is still hidden after 8 rounds, the hand is cancelled and '
+        "nobody scores. A 7th card shows itself when it is the bidder's "
         'last card.',
   ),
   (
@@ -318,14 +320,14 @@ const _rules = [
   (
     'Pair',
     'King and Queen of trump in one hand, with neither played yet. Once trump '
-        'is open and your side has won a round after that, you can show them '
+        'is shown and your side has won a round after that, you can show them '
         'on your turn. Shown by the bidding side, the bid drops by 4, but not below '
         '16. Shown by the other side, it goes up by 4, but not above 29. If '
         'you forget, the pair is shown when you play one of the two.',
   ),
   (
     'Closing the round',
-    'Once trump is open and the result is certain, you can tap Close round on '
+    'Once trump is shown and the result is certain, you can tap Close round on '
         'your turn instead of playing the last cards. That is when the bid is '
         'made, when it can no longer be made, or when you lead and nobody can '
         'beat your cards. It is offered only if nothing you cannot see could '

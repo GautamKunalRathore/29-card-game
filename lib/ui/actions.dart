@@ -5,6 +5,7 @@ import '../engine/cards.dart';
 import '../engine/game.dart';
 import '../engine/move.dart';
 import 'card_view.dart';
+import 'felt.dart';
 import 'theme.dart';
 
 const _you = TableController.you;
@@ -23,14 +24,8 @@ enum AskStyle {
 
 /// What you are asked, with its buttons, or whose turn it is.
 class ActionArea extends StatefulWidget {
-  const ActionArea({
-    super.key,
-    required this.controller,
-    required this.onRounds,
-    required this.style,
-  });
+  const ActionArea({super.key, required this.controller, required this.style});
   final TableController controller;
-  final VoidCallback onRounds;
   final AskStyle style;
 
   /// Whether the middle of the table is free for a question.
@@ -71,11 +66,16 @@ class _ActionAreaState extends State<ActionArea> {
   Widget _waiting(TableController c, Game g) {
     if (c.shuffling) return _prompt('Shuffling', const [], soft: true);
     if (c.resting != null) {
-      return _prompt(
-        '${c.seats.does(g.lastWinner, 'take')} the round',
-        const [],
-        soft: true,
-      );
+      // Sideways this is shown on the table, where there is more room.
+      return _side ? const SizedBox() : RoundWon(controller: c);
+    }
+    if (Shown.wanted(c)) {
+      return _side
+          ? const SizedBox()
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Shown(controller: c),
+            );
     }
     if (g.actor < 0) return _prompt('', const []);
     final who = c.seats.name(g.actor);
@@ -200,7 +200,7 @@ class _ActionAreaState extends State<ActionArea> {
       default:
         return _prompt(_playing(g), [
           if (g.canReveal)
-            _primary('Open trump', () => c.act(const Move.open())),
+            _primary('Show trump', () => c.act(const Move.open())),
           if (g.canShowPair)
             _primary('Show pair', () => c.act(const Move.pair())),
           if (c.maySingle) _secondary('Play single', _askSingle),
@@ -220,13 +220,13 @@ class _ActionAreaState extends State<ActionArea> {
       final has = g.legalCards.first.suit == g.trump;
       if (_side) return has ? 'Play a trump' : 'No trump? Any card';
       return has
-          ? 'You opened trump, so play one'
+          ? 'You showed trump, so play one'
           : 'You have no trump. Play any card';
     }
     if (g.canReveal) {
       return _side
-          ? 'No ${g.ledSuit!.label}: any card, or'
-          : "You can't follow suit. Play any card, or:";
+          ? 'No ${g.ledSuit!.label}. Play a card, or'
+          : 'You have no ${g.ledSuit!.label}. Play a card, or';
     }
     if (g.soloist == _you) {
       return _side ? 'Win every round' : 'You play single. Win every round';
@@ -331,7 +331,6 @@ class _ActionAreaState extends State<ActionArea> {
     final c = widget.controller;
     // Beside your cards there is no room for a hint. It goes on the table.
     final hint = _side ? null : c.hint?.text;
-    final below = widget.style == AskStyle.below;
     return Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -361,15 +360,6 @@ class _ActionAreaState extends State<ActionArea> {
           runSpacing: 6,
           children: buttons,
         ),
-        if (!_side)
-          Wrap(
-            alignment: WrapAlignment.center,
-            children: [
-              if (c.yourTurn && c.store.hints) HintButton(controller: c),
-              if (below && c.game.tricks.isNotEmpty)
-                SmallButton('Rounds', onTap: widget.onRounds),
-            ],
-          ),
       ],
     );
   }
@@ -394,31 +384,26 @@ class _ActionAreaState extends State<ActionArea> {
   );
 }
 
+/// A light bulb that glows while there is something to ask.
 class HintButton extends StatelessWidget {
   const HintButton({super.key, required this.controller});
   final TableController controller;
 
   @override
-  Widget build(BuildContext context) => SmallButton(
-    'Hint',
-    onTap: controller.hintLoading ? null : controller.askHint,
-  );
-}
-
-class SmallButton extends StatelessWidget {
-  const SmallButton(this.label, {super.key, required this.onTap});
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: onTap,
-    style: TextButton.styleFrom(
-      minimumSize: const Size(64, 40),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-    ),
-    child: Text(label),
-  );
+  Widget build(BuildContext context) {
+    final c = controller;
+    return IconButton(
+      onPressed: c.yourTurn && !c.hintLoading ? c.askHint : null,
+      tooltip: 'Hint',
+      color: Palette.us,
+      disabledColor: c.hintLoading ? Palette.us : context.look.line,
+      icon: Icon(
+        c.hint != null || c.hintLoading
+            ? Icons.lightbulb
+            : Icons.lightbulb_outline,
+      ),
+    );
+  }
 }
 
 /// Fades new buttons in and ignores taps until they are there, so that a

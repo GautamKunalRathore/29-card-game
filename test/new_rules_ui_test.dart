@@ -222,7 +222,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey(Suit.spades)));
     await wait(tester, find.text('Your lead'));
-    await tester.tap(find.text('Hint'));
+    await tester.tap(find.byTooltip('Hint'));
     await wait(tester, find.textContaining('Hint: lead the'));
     await close(tester);
   });
@@ -332,6 +332,8 @@ void main() {
             Play(i, c(x), false),
         ],
       ];
+    final table = GameController(g, await testStore(), think: thinkInline);
+    addTearDown(table.dispose);
     Future<void> board() => tester.pumpWidget(
       MaterialApp(
         theme: buildThemeForTest(),
@@ -346,7 +348,11 @@ void main() {
                 onRounds: () {},
                 oneLine: true,
               ),
-              TrumpTile(game: g),
+              SizedBox(
+                width: 66,
+                height: 92,
+                child: TrumpTile(controller: table),
+              ),
             ],
           ),
         ),

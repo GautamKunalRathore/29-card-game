@@ -12,69 +12,89 @@ import 'theme.dart';
 
 const _you = TableController.you;
 
-/// Where everything on the table goes: trump in the middle for all four to
-/// see, and each player's card on their side of it.
+/// Where everything on the table goes. Each thing has a place of its own, so
+/// that nothing covers anything else.
 class _Plan {
-  _Plan(Size size) : wide = size.width > size.height * 1.9 {
-    centre = size.center(Offset.zero);
-    tile =
-        Size(TrumpTile.size.width, TrumpTile.size.height) *
-        (size.height * (wide ? 0.5 : 0.27) / TrumpTile.size.height).clamp(
-          0.72,
-          1.5,
-        );
-    const gap = 6.0, seat = 82.0;
+  _Plan(Size size, {required this.wide}) {
+    final middle = size.width / 2;
+    const margin = 4.0;
     if (wide) {
-      // Four cards in a row with trump between them, turned like a windmill:
-      // Partner's card up, yours down, and the two others the other way.
+      // Too low for two cards on top of each other: all four in a row, in the
+      // order they sit, below Partner.
       final width = min(
-        size.height * 0.7 / CardView.ratio,
-        (size.width - 2 * seat - tile.width - 6 * gap) / 4,
+        (size.height - partnerHeight - 2) / CardView.ratio,
+        (size.width - 2 * seatWidth - 5 * gap) / 4,
       ).clamp(34.0, 150.0);
       card = Size(width, width * CardView.ratio);
-      final slack = max(0.0, (size.height - card.height) / 2 - 3);
-      final near = tile.width / 2 + gap + width / 2;
-      final far = near + gap + width;
+      final top = max(partnerHeight, (size.height - card.height) / 2);
+      final y = top + card.height / 2, step = width + gap;
       spots = [
-        centre + Offset(near, slack),
-        centre + Offset(far, -slack),
-        centre - Offset(near, slack),
-        centre - Offset(far, -slack),
+        Offset(middle + step * 0.5, y),
+        Offset(middle + step * 1.5, y),
+        Offset(middle - step * 0.5, y),
+        Offset(middle - step * 1.5, y),
       ];
+      partner = Offset(spots[2].dx, top - partnerHeight);
+      sides = max(0, min(y - seatHeight / 2, size.height - seatHeight));
     } else {
-      // No wider than the gap between the side cards, so that none overlap.
+      // Three columns: a side player above their card, and in the middle
+      // Partner's card above yours.
       final width = [
-        (size.height - tile.height - 2 * gap - 4) / 2 / CardView.ratio,
-        (size.width - 2 * seat - tile.width - 4 * gap) / 2,
-        tile.width + 2 * gap - 2,
-      ].reduce(min).clamp(34.0, 130.0);
+        (size.height - partnerHeight - gap) / 2 / CardView.ratio,
+        (size.width - 2 * margin - 2 * gap) / 3,
+        size.width * 0.235,
+      ].reduce(min).clamp(34.0, 150.0);
       card = Size(width, width * CardView.ratio);
-      final side = Offset(tile.width / 2 + gap + width / 2, 0);
-      final up = Offset(0, tile.height / 2 + gap + card.height / 2);
-      spots = [centre + up, centre + side, centre - up, centre - side];
+      final used = partnerHeight + 2 * card.height + gap;
+      final top = max(0.0, (size.height - used) / 2);
+      final column = max(width, seatWidth);
+      final block = seatHeight + gap + card.height;
+      sides = max(0, top + (used - block) * 0.6);
+      final low = sides + seatHeight + gap + card.height / 2;
+      spots = [
+        Offset(middle, top + used - card.height / 2),
+        Offset(size.width - margin - column / 2, low),
+        Offset(middle, top + partnerHeight + card.height / 2),
+        Offset(margin + column / 2, low),
+      ];
+      partner = Offset(middle, top);
     }
     edges = [
-      Offset(size.width / 2, size.height + card.height),
-      Offset(size.width + card.width, centre.dy),
-      Offset(size.width / 2, -card.height),
-      Offset(-card.width, centre.dy),
+      Offset(middle, size.height + card.height),
+      Offset(size.width + card.width, spots[1].dy),
+      Offset(spots[2].dx, -card.height),
+      Offset(-card.width, spots[3].dy),
     ];
   }
 
-  /// Sideways there is no room for Partner's card above trump.
+  static const gap = 6.0, partnerHeight = 48.0;
+  static const seatWidth = 82.0, seatHeight = 84.0;
+
   final bool wide;
-  late final Offset centre;
-  late final Size tile, card;
+  late final Size card;
+
+  /// Top centre of Partner's seat, and the top of the seats at the sides.
+  late final Offset partner;
+  late final double sides;
 
   /// By place: where a played card lies, and where it comes from.
   late final List<Offset> spots, edges;
 }
 
-/// The three other players, trump, and the round in progress. Before the
-/// first card is led, [question] takes the middle.
+/// The three other players and the round in progress. Before the first card
+/// is led, [question] takes the middle.
 class Felt extends StatelessWidget {
-  const Felt({super.key, required this.controller, this.question});
+  const Felt({
+    super.key,
+    required this.controller,
+    this.question,
+    this.sideways = false,
+  });
   final TableController controller;
+
+  /// Whether announcements belong here. Upright they have a place of their
+  /// own above and below the table.
+  final bool sideways;
   final Widget? question;
 
   @override
@@ -83,65 +103,42 @@ class Felt extends StatelessWidget {
 
   Widget _lay(BuildContext context, Size size) {
     final c = controller, g = c.game;
-    final plan = _Plan(size);
-    final centre = plan.centre, card = plan.card, tile = plan.tile;
+    final plan = _Plan(size, wide: sideways || size.width > size.height * 1.9);
+    final card = plan.card;
     final resting = c.resting;
-    final trickLeft = centre.dx - tile.width / 2 - 6 - card.width;
-    // Partner's name goes right of the card they play, so that both fit.
-    final partnerLeft = plan.wide
-        ? centre.dx - tile.width / 2 + 4
-        : centre.dx + card.width / 2 + 10;
-    final asking = question != null;
-    // The question shows a hint itself, and so does the area below the table.
-    final note =
-        c.problem ?? c.notice ?? (plan.wide && !asking ? c.hint?.text : null);
-    final seen = c.showingPair
-        ? _Shown(
-            cards: [
-              PlayingCard.of(g.trump!, PlayingCard.king),
-              PlayingCard.of(g.trump!, PlayingCard.queen),
-            ],
-            title: '${c.seats.does(g.pairSeat, 'show')} the pair',
-            text: 'The bid is now ${g.goal} instead of ${g.bid}',
-            color: teamColor(teamOf(g.pairSeat)),
-          )
-        : g.misdeal && !c.shuffling
-        ? _Shown(
-            cards: List.of(g.hands[g.voidSeat])..sort(PlayingCard.compare),
-            title: '${c.seats.does(g.voidSeat, 'have', 'has')} no points',
-            text: 'The cards are shuffled again',
-            color: Palette.us,
-          )
-        : null;
+    final partner = question == null ? plan.partner : Offset(size.width / 2, 0);
+    // A hint is given where the question is, if that is here too.
+    final note = !sideways
+        ? null
+        : question == null
+        ? c.message
+        : c.problem ?? c.notice;
+    final beside = partner.dx - _Seat.inlineWidth / 2 - 14;
+    final calm = MediaQuery.disableAnimationsOf(context);
     return Stack(
       clipBehavior: Clip.hardEdge,
       children: [
-        if (asking || g.trick.isEmpty && resting == null && !plan.wide)
-          Align(
-            alignment: Alignment.topCenter,
-            child: _Seat(controller: c, seat: 2, inline: true),
-          )
-        else
-          Positioned(
-            left: partnerLeft,
-            top: plan.wide ? 1 : 6,
-            child: _Seat(controller: c, seat: 2, inline: true),
-          ),
+        AnimatedPositioned(
+          duration: calm ? Duration.zero : const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+          left: partner.dx - _Seat.inlineWidth / 2,
+          top: partner.dy,
+          width: _Seat.inlineWidth,
+          height: _Plan.partnerHeight,
+          child: Center(child: _Seat(controller: c, seat: 2, inline: true)),
+        ),
         for (final seat in [3, 1])
-          Align(
-            alignment: Alignment(
-              g.rules.place(seat) == 1 ? 1 : -1,
-              plan.wide ? 0.4 : 0,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: _Seat(controller: c, seat: seat),
-              ),
+          Positioned(
+            left: g.rules.place(seat) == 3 ? 3 : null,
+            right: g.rules.place(seat) == 3 ? null : 3,
+            top: plan.sides,
+            height: min(_Plan.seatHeight, size.height),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _Seat(controller: c, seat: seat),
             ),
           ),
-        if (asking)
+        if (question case final question?)
           Positioned(
             left: 84,
             right: 84,
@@ -150,35 +147,14 @@ class Felt extends StatelessWidget {
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (g.trumpChosen) ...[
-                      SizedBox.fromSize(
-                        size: tile,
-                        child: TrumpTile(game: g),
-                      ),
-                      const SizedBox(width: 14),
-                    ],
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: max(300, min(size.width - 260, 520)),
-                      ),
-                      child: question,
-                    ),
-                  ],
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: max(300, min(size.width - 170, 560)),
+                  ),
+                  child: question,
                 ),
               ),
             ),
-          )
-        else if (g.trumpChosen || g.soloist >= 0)
-          Positioned.fromRect(
-            rect: Rect.fromCenter(
-              center: centre,
-              width: tile.width,
-              height: tile.height,
-            ),
-            child: TrumpTile(game: g),
           ),
         for (final p in resting ?? g.trick)
           _TrickCard(
@@ -196,33 +172,47 @@ class Felt extends StatelessWidget {
                   : null,
             ),
           ),
-        if (resting != null && !c.gathering)
+        if (sideways && !c.gathering)
           Positioned(
-            left: 0,
-            right: 0,
-            top: centre.dy + tile.height / 2 - 30,
-            child: Center(
-              child: _RoundWon(game: g, seats: c.seats),
-            ),
-          ),
-        if (seen != null)
-          Positioned.fill(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: FittedBox(fit: BoxFit.scaleDown, child: seen),
-              ),
+            left: partner.dx + _Seat.inlineWidth / 2 + 8,
+            right: 6,
+            top: 1,
+            height: _Plan.partnerHeight - 2,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: resting != null
+                  ? RoundWon(controller: c)
+                  : Shown.wanted(c)
+                  ? Shown(controller: c, low: true)
+                  : null,
             ),
           ),
         if (note != null)
           Positioned(
             left: 6,
-            top: 4,
-            child: _Notice(
-              note,
-              maxWidth: plan.wide && !asking
-                  ? trickLeft - 18
-                  : max(120, centre.dx - 90),
+            top: 2,
+            width: beside,
+            height: _Plan.partnerHeight - 4,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Notice(note, maxWidth: beside),
+            ),
+          ),
+        if (g.misdeal && !c.shuffling)
+          Positioned(
+            left: plan.wide ? _Plan.seatWidth + 4 : 8,
+            right: plan.wide ? _Plan.seatWidth + 4 : 8,
+            top: plan.wide
+                ? _Plan.partnerHeight
+                : plan.sides + _Plan.seatHeight + _Plan.gap,
+            bottom: 2,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _Misdeal(controller: c),
+              ),
             ),
           ),
       ],
@@ -230,94 +220,134 @@ class Felt extends StatelessWidget {
   }
 }
 
-/// Trump in the middle of the table, as a card of its own: face down while it
-/// is hidden from you.
+/// The trump suit as a card of its own.
+class TrumpFace extends StatelessWidget {
+  const TrumpFace(
+    this.suit, {
+    super.key,
+    required this.width,
+    this.open = true,
+  });
+  final Suit suit;
+  final double width;
+
+  /// Whether everybody can see it.
+  final bool open;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: width * CardView.ratio,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: open ? Palette.card : context.look.soft,
+      borderRadius: BorderRadius.circular(width * 0.13),
+      border: open ? Border.all(color: Palette.us, width: 3) : null,
+      boxShadow: open
+          ? [
+              BoxShadow(
+                color: Palette.us.withValues(alpha: 0.45),
+                blurRadius: 14,
+              ),
+            ]
+          : null,
+    ),
+    child: SuitIcon(suit, size: width * 0.73),
+  );
+}
+
+/// Trump, in a corner of its own: face down while it is hidden from you. Tap
+/// it to show it to everybody when you may.
 class TrumpTile extends StatelessWidget {
-  const TrumpTile({super.key, required this.game});
-  final Game game;
+  const TrumpTile({super.key, required this.controller});
+  final TableController controller;
 
   static const size = Size(66, 92);
 
+  /// Whether there is anything to say about trump yet.
+  static bool wanted(Game g) => g.trumpChosen || g.soloist >= 0;
+
   @override
   Widget build(BuildContext context) {
-    final g = game, look = context.look;
+    final c = controller, g = c.game;
+    final alone = g.soloist >= 0, may = c.mayShowTrump;
     final yours = g.bidder == _you;
     final known = g.trump != null && (g.trumpOpen || yours);
-    final note = g.soloist >= 0
+    final note = alone
         ? 'No trump'
         : g.trumpOpen
         ? 'Trump'
+        : may
+        ? 'Tap to show'
         : g.seventh
         ? '7th card'
         : yours
         ? 'Your secret'
         : 'Hidden';
-    const width = 52.0, height = width * CardView.ratio;
-    final Widget face;
-    if (g.soloist >= 0) {
-      face = const SizedBox(width: width, height: height);
-    } else if (known) {
-      face = Container(
-        key: ValueKey(g.trumpOpen),
-        width: width,
-        height: height,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: g.trumpOpen ? Palette.card : look.soft,
-          borderRadius: BorderRadius.circular(7),
-          border: g.trumpOpen ? Border.all(color: Palette.us, width: 3) : null,
-          boxShadow: g.trumpOpen
-              ? [
-                  BoxShadow(
-                    color: Palette.us.withValues(alpha: 0.45),
-                    blurRadius: 14,
-                  ),
-                ]
-              : null,
-        ),
-        child: SuitIcon(g.trump!, size: 38),
-      );
-    } else {
-      face = const CardBack(key: ValueKey('back'), width: width);
-    }
+    const width = 52.0;
+    final face = known
+        ? TrumpFace(
+            key: ValueKey(g.trumpOpen),
+            g.trump!,
+            width: width,
+            open: g.trumpOpen,
+          )
+        : const CardBack(key: ValueKey('back'), width: width);
     return Semantics(
-      label: g.soloist >= 0
+      button: true,
+      onTap: c.tapTrump,
+      label: alone
           ? note
           : g.trumpOpen
           ? 'Trump is ${g.trump!.label}'
           : known
           ? 'Trump is ${g.trump!.label}, known only to you'
+                '${may ? '. Tap to show it' : ''}'
           : 'Trump: $note',
       excludeSemantics: true,
-      child: FittedBox(
-        child: SizedBox.fromSize(
-          size: size,
-          child: Column(
-            mainAxisAlignment: g.soloist >= 0
-                ? MainAxisAlignment.center
-                : MainAxisAlignment.spaceBetween,
-            children: [
-              if (g.soloist < 0)
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 350),
-                  switchInCurve: Curves.easeOutBack,
-                  transitionBuilder: (child, t) =>
-                      ScaleTransition(scale: t, child: child),
-                  child: face,
-                ),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  note,
-                  textScaler: TextScaler.noScaling,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    height: 1.15,
-                    fontWeight: FontWeight.w700,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: c.tapTrump,
+        child: FittedBox(
+          child: SizedBox.fromSize(
+            size: size,
+            child: Column(
+              mainAxisAlignment: alone
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.spaceBetween,
+              children: [
+                if (!alone)
+                  DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: may
+                          ? Border.all(color: Palette.us, width: 4)
+                          : null,
+                    ),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 350),
+                      switchInCurve: Curves.easeOutBack,
+                      transitionBuilder: (child, t) =>
+                          ScaleTransition(scale: t, child: child),
+                      child: face,
+                    ),
+                  ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    note,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.15,
+                      fontWeight: FontWeight.w700,
+                      color: may ? Palette.us : null,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -325,40 +355,84 @@ class TrumpTile extends StatelessWidget {
   }
 }
 
-/// Cards put on the table for everyone to see, and why.
-class _Shown extends StatelessWidget {
-  const _Shown({
-    required this.cards,
-    required this.title,
-    required this.text,
-    required this.color,
-  });
-  final List<PlayingCard> cards;
-  final String title, text;
-  final Color color;
+/// Trump or a pair that somebody has just shown. Play waits until everybody
+/// has seen it.
+class Shown extends StatelessWidget {
+  const Shown({super.key, required this.controller, this.low = false});
+  final TableController controller;
+
+  /// Sideways it has to fit beside Partner.
+  final bool low;
+
+  /// Whether there is anything to see, once a finished round is off the table.
+  static bool wanted(TableController c) =>
+      c.resting == null &&
+      c.game.trump != null &&
+      (c.showingPair || c.showingTrump);
 
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) {
+    final c = controller, g = c.game, trump = g.trump!;
+    final width = low ? 27.0 : 50.0;
+    if (c.showingPair) {
+      return _panel(
+        context,
+        cards: [
+          for (final rank in [PlayingCard.king, PlayingCard.queen])
+            CardView(PlayingCard.of(trump, rank), width: width),
+        ],
+        title: '${c.seats.does(g.pairSeat, 'show')} the pair',
+        text: 'The bid is now ${g.goal} instead of ${g.bid}',
+        color: teamColor(teamOf(g.pairSeat)),
+      );
+    }
+    final seventh = g.shownIndicator, by = c.trumpShownBy;
+    return _panel(
+      context,
+      cards: [
+        if (seventh != null)
+          CardView(seventh, width: width)
+        else
+          TrumpFace(trump, width: width),
+      ],
+      title: 'Trump is ${trump.label}',
+      text: [
+        if (by >= 0) '${c.seats.does(by, 'show')} it.',
+        if (seventh != null)
+          '${g.bidder == _you ? 'Your' : "${c.seats.name(g.bidder)}'s"} '
+              '7th card was the ${seventh.spoken}'
+        else if (by < 0)
+          'It counts from now on',
+      ].join(' '),
+      color: Palette.us,
+    );
+  }
+
+  Widget _panel(
+    BuildContext context, {
+    required List<Widget> cards,
+    required String title,
+    required String text,
+    required Color color,
+  }) => Semantics(
     liveRegion: true,
     child: Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 20, 12),
+      padding: low
+          ? const EdgeInsets.fromLTRB(5, 2, 12, 2)
+          : const EdgeInsets.fromLTRB(10, 8, 14, 8),
       decoration: BoxDecoration(
         color: context.look.deep,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color, width: 2.5),
-        boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 18)],
+        borderRadius: BorderRadius.circular(low ? 9 : 14),
+        border: Border.all(color: color, width: 2),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final card in cards)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: CardView(card, width: 64),
-            ),
-          const SizedBox(width: 8),
+            Padding(padding: const EdgeInsets.only(right: 4), child: card),
+          const SizedBox(width: 6),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 190),
+            constraints: BoxConstraints(maxWidth: low ? 420 : 170),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,14 +440,17 @@ class _Shown extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: low ? 16 : 18,
                     height: 1.2,
                     fontWeight: FontWeight.w800,
                     color: color,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(text, style: const TextStyle(fontSize: 15, height: 1.3)),
+                if (!low) const SizedBox(height: 2),
+                Text(
+                  text,
+                  style: TextStyle(fontSize: low ? 13 : 14, height: 1.25),
+                ),
               ],
             ),
           ),
@@ -383,14 +460,59 @@ class _Shown extends StatelessWidget {
   );
 }
 
-/// Who took the round and what it was worth.
-class _RoundWon extends StatelessWidget {
-  const _RoundWon({required this.game, required this.seats});
-  final Game game;
-  final Seats seats;
+/// The hand because of which the cards are dealt again.
+class _Misdeal extends StatelessWidget {
+  const _Misdeal({required this.controller});
+  final TableController controller;
 
   @override
   Widget build(BuildContext context) {
+    final c = controller, g = c.game;
+    return Semantics(
+      liveRegion: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${c.seats.does(g.voidSeat, 'have', 'has')} no points',
+            style: const TextStyle(
+              fontSize: 22,
+              height: 1.2,
+              fontWeight: FontWeight.w800,
+              color: Palette.us,
+            ),
+          ),
+          const Text(
+            'The cards are shuffled again',
+            style: TextStyle(fontSize: 16, height: 1.3),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final card in List.of(
+                g.hands[g.voidSeat],
+              )..sort(PlayingCard.compare))
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: CardView(card, width: 60),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Who took the round and what it was worth.
+class RoundWon extends StatelessWidget {
+  const RoundWon({super.key, required this.controller});
+  final TableController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final game = controller.game, seats = controller.seats;
     final seat = game.lastWinner;
     final points = roundPoints(game, game.tricks.length - 1);
     return Container(
@@ -415,8 +537,9 @@ class _RoundWon extends StatelessWidget {
   }
 }
 
-class _Notice extends StatelessWidget {
-  const _Notice(this.text, {required this.maxWidth});
+/// Something that has just happened, or that keeps the game from going on.
+class Notice extends StatelessWidget {
+  const Notice(this.text, {super.key, required this.maxWidth});
   final String text;
   final double maxWidth;
 
@@ -425,7 +548,7 @@ class _Notice extends StatelessWidget {
     liveRegion: true,
     child: Container(
       constraints: BoxConstraints(maxWidth: max(90, maxWidth)),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
         color: Palette.us,
         borderRadius: BorderRadius.circular(12),
@@ -455,6 +578,8 @@ class _Seat extends StatelessWidget {
 
   /// Name beside the avatar rather than under it.
   final bool inline;
+
+  static const inlineWidth = 138.0;
 
   @override
   Widget build(BuildContext context) {
@@ -557,7 +682,8 @@ class _Seat extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           avatar,
-          const SizedBox(width: 11),
+          // The 7th card may stick out beside the avatar.
+          const SizedBox(width: 16),
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

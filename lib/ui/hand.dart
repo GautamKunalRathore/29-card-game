@@ -66,7 +66,10 @@ class _HandState extends State<Hand> {
                 Positioned(
                   left: start,
                   bottom: 0,
-                  child: _HiddenTrump(card: hidden, width: width),
+                  child: GestureDetector(
+                    onTap: c.tapTrump,
+                    child: _HiddenTrump(card: hidden, width: width),
+                  ),
                 ),
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
@@ -84,7 +87,11 @@ class _HandState extends State<Hand> {
                     child: Semantics(
                       button: legal.contains(card),
                       child: GestureDetector(
-                        onTap: legal.contains(card) ? () => _tap(card) : null,
+                        onTap: legal.contains(card)
+                            ? () => _tap(card)
+                            : playing
+                            ? c.tapBlocked
+                            : null,
                         child: Stack(
                           children: [
                             CardView(
@@ -186,6 +193,7 @@ class _HiddenTrump extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    button: true,
     label: 'Your 7th card, face down, ${card.spoken}',
     excludeSemantics: true,
     child: Stack(

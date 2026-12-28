@@ -66,6 +66,9 @@ void main() {
     expect(c.game.canReveal, isTrue);
     expect(c.yourTurn, isTrue);
     c.act(const Move.open());
+    expect((c.showingTrump, c.trumpShownBy, c.yourTurn), (true, 0, false));
+    await tester.pump(const Duration(milliseconds: 2100));
+    expect(c.showingTrump, isFalse);
     await tester.pump(const Duration(seconds: 1));
     expect(c.game.hands[0], isEmpty, reason: 'nothing left to decide');
     await tester.pump(const Duration(seconds: 1));
@@ -180,7 +183,7 @@ void main() {
     await tester.tap(club);
     await tester.pump();
     expect(tester.widget<CardView>(club).highlight, isNotNull);
-    await tester.tap(find.text('Open trump'));
+    await tester.tap(find.text('Show trump'));
     await tester.pump();
     expect(tester.widget<CardView>(club).highlight, isNull);
     await tester.pumpWidget(const SizedBox());

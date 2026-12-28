@@ -10,13 +10,14 @@ The Indian card game 29 for Android. Offline, free, no ads, no tracking. Play wi
 
 <img src="store/7_friends.png" width="240" alt="A table hosted for friends, with three people and one computer player">
 
-- Trump lies in the middle of the table, and the score, the points and every round run along the top
+- Trump has its own corner beside your cards, where nothing covers it. Tap it to show it when you can't follow suit
+- The score, the points and every round run along the top
 - Two to four friends can play over Bluetooth, each on their own phone. The computer takes empty seats and stands in for anyone who loses the connection
 - Play sideways or upright
 - Six ready-made looks, or mix six card faces, six backs and six tables yourself
 - Card sounds and quiet background music, each with its own volume, and a mute button at the table
 - Choose a careful, balanced or bold partner. Partner always plays at full strength; difficulty only changes your opponents
-- Hints, and a look at every card after each hand
+- A light bulb for hints, and a look at every card after each hand
 - The score is kept on cards, as at a real table: red hearts for points won, black spades for points lost
 - See who took every round and what it was worth
 - Close a round as soon as its result is certain, instead of playing the last cards
@@ -29,15 +30,15 @@ Regional rules differ. These are the defaults, and [the table below](#house-rule
 - 32 cards ranked J 9 A 10 K Q 8 7, worth 28 points. The last round gives 1 more, so there are 29.
 - If any of the four players has no J, 9, A or 10 among their eight cards, the cards are thrown in.
 - Bids from 16 to 29 on the first four cards. The holder can match a raise. If all pass, the cards are thrown in.
-- The bidder picks a trump suit in secret and keeps all eight cards. Or they let their 7th card decide: it lies face down after the second deal and returns to their hand when trump is opened. If the bidder then holds no J, 9, A or 10 of trump, counting the 7th card itself, the cards are thrown in.
-- A player who can't follow suit may open trump, and must then play a trump if able. If nobody opens it in eight rounds, the hand is cancelled.
+- The bidder picks a trump suit in secret and keeps all eight cards. Or they let their 7th card decide: it lies face down after the second deal and returns to their hand when trump is shown. If the bidder then holds no J, 9, A or 10 of trump, counting the 7th card itself, the cards are thrown in.
+- A player who can't follow suit may show trump, and must then play a trump if able. If nobody shows it in eight rounds, the hand is cancelled.
 - Double (2 points) and redouble (4 points) before the second deal.
 - Single hand: before the first lead, anyone with at least one card that could lose may play alone, without trump or doubling. Their partner sits out and they lead. All eight rounds win 3 points, the first lost round costs 3.
-- Pair: a player who holds King and Queen of trump may show them on their turn, once trump is open and their team has won a round since. That lowers the bid by 4 for the bidders (never below 16) or raises it by 4 against them (never above 29).
+- Pair: a player who holds King and Queen of trump may show them on their turn, once trump is shown and their team has won a round since. That lowers the bid by 4 for the bidders (never below 16) or raises it by 4 against them (never above 29).
 - The cards are also thrown in if one player holds four Jacks or the defenders have no trumps.
 - The deal always passes to the next player, also after cards were thrown in. Nobody deals twice in a row.
 - Only the bidding team, or the single player's, scores. Bidders who take all eight rounds win double (2, or 4 if it was doubled), and bidders who take less than half of their original bid lose double, whatever a pair did to it. The match ends at +6 or −6 (or ±3).
-- Closing the round: once trump is open and nothing a player cannot see could change the result, they may end the hand on their turn. That is when the bid is made, when it can no longer be made, or when they lead and win every round from there. If a double win or loss is still possible, only the side that would gain from it may close, and gives it up. Computer players never close.
+- Closing the round: once trump is shown and nothing a player cannot see could change the result, they may end the hand on their turn. That is when the bid is made, when it can no longer be made, or when they lead and win every round from there. If a double win or loss is still possible, only the side that would gain from it may close, and gives it up. Computer players never close.
 
 ## House rules
 
@@ -63,8 +64,8 @@ A match keeps the rules it began with. At a table with friends the host's rules 
 | 7th card trump | Yes | No |
 | 7th card trump needs | 1 point of its suit in all 8 cards | 1 more besides the 7th card, or nothing |
 | King and Queen pair | Moves the bid by 4 | No pair |
-| Whoever opens trump | Must play one | May play any card |
-| Bidder leads trump before it is open | Allowed | Not allowed |
+| Whoever shows trump | Must play one | May play any card |
+| Bidder leads trump before it is shown | Allowed | Not allowed |
 | Single hand | Yes | No |
 | A single hand is worth | 3 | 6 or 8 |
 
@@ -91,6 +92,8 @@ The presets follow published descriptions, mainly [pagat.com](https://www.pagat.
 The host's phone runs the match and is the only one that knows all the cards. After every change it sends each guest the table from that guest's seat, with everything they may not see replaced by a blank (`Game.view`). Guests send back only their moves, which the host checks against the rules. The phones use Bluetooth Classic, so there is no server and the app has no internet permission. Raise `protocolVersion` in `lib/friends/protocol.dart` with every change to the messages or the rules.
 
 `test/friends_test.dart` plays whole matches between phones without needing any Bluetooth.
+
+`test/table_layout_test.dart` lays the table out in every situation, on small and large screens, and fails if anything covers anything else.
 
 ```
 flutter test

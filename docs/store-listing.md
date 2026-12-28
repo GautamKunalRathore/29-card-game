@@ -29,7 +29,7 @@ PLAYED THE WAY YOU KNOW IT
 • Bid made? Close the round and deal the next one
 • Play single: alone, no trump, all 8 rounds for 3 points
 • The score is kept on cards: red hearts when you win, black spades when you lose
-• Trump in the middle of the table, and who took each round along the top
+• Trump always in sight in its corner, and who took each round along the top
 
 29 THE WAY YOUR REGION PLAYS IT
 29 is not the same in Dhaka, Kolkata and Lucknow. Start from a regional set of rules, then change whatever your table does differently:
@@ -54,7 +54,7 @@ SOUNDS LIKE A REAL TABLE
 
 LEARN AS YOU PLAY
 • Six short lessons teach the game from scratch
-• Tap Hint when you are not sure what to play
+• Tap the light bulb when you are not sure what to play
 • Easy, Medium and Hard opponents
 
 Your match saves itself, so you can stop and continue at any time. No sign-up, and nothing about you goes to a server.

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../audio.dart';
+import '../awake.dart';
 import '../controller.dart';
 import '../engine/game.dart';
 import '../store.dart';
@@ -74,16 +75,21 @@ class _TableScreenState extends State<TableScreen> {
       );
   Rotation? _applied;
 
+  /// A table with friends sees to this by itself.
+  late final Awake? _awake = widget.controller == null ? Awake() : null;
+
   @override
   void initState() {
     super.initState();
     widget.store.addListener(_applyRotation);
     _applyRotation();
     if (widget.music) widget.audio.requestMusic(this);
+    _awake?.start();
   }
 
   @override
   void dispose() {
+    _awake?.stop();
     widget.audio.releaseMusic(this);
     widget.store.removeListener(_applyRotation);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -209,41 +215,39 @@ class _TableScreenState extends State<TableScreen> {
     icon: const Icon(Icons.arrow_back),
   );
 
-  /// Buttons at the top right. Without [room] all but one go in the menu.
+  /// Buttons at the top right. Without [room] for it, mute goes in the menu.
   Widget _quick({required bool room}) {
     final mute = widget.store.muted ? 'Sound on' : 'Mute';
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (room) ...[
-          IconButton(
-            onPressed: _looks,
-            tooltip: 'Change look',
-            icon: const Icon(Icons.palette_outlined),
-          ),
+        if (widget.store.hints) HintButton(controller: controller),
+        if (room)
           IconButton(
             onPressed: _mute,
             tooltip: mute,
             icon: Icon(widget.store.muted ? Icons.volume_off : Icons.volume_up),
           ),
-        ],
         PopupMenuButton<VoidCallback>(
           tooltip: 'Menu',
           color: context.look.panel,
           onSelected: (f) => f(),
           itemBuilder: (_) => [
-            if (!room) ...[
-              PopupMenuItem(value: _looks, child: const Text('Change look')),
-              PopupMenuItem(value: _mute, child: Text(mute)),
-            ],
+            PopupMenuItem(
+              value: _review,
+              enabled: controller.game.tricks.isNotEmpty,
+              child: const Text('Rounds so far'),
+            ),
+            PopupMenuItem(value: _scores, child: const Text('Score history')),
+            PopupMenuItem(value: _rules, child: const Text('Rules')),
+            PopupMenuItem(value: _looks, child: const Text('Change look')),
+            PopupMenuItem(value: _rotate, child: const Text('Turn the table')),
+            if (!room) PopupMenuItem(value: _mute, child: Text(mute)),
             if (widget.onInvite case final invite?)
               PopupMenuItem(
                 value: invite,
                 child: const Text('Let friends find this table'),
               ),
-            PopupMenuItem(value: _rotate, child: const Text('Turn the table')),
-            PopupMenuItem(value: _scores, child: const Text('Score history')),
-            PopupMenuItem(value: _rules, child: const Text('Rules')),
             PopupMenuItem(value: _settings, child: const Text('Settings')),
           ],
         ),
@@ -264,13 +268,16 @@ class _TableScreenState extends State<TableScreen> {
   );
 
   Widget _actions(AskStyle style) =>
-      ActionArea(controller: controller, onRounds: _review, style: style);
+      ActionArea(controller: controller, style: style);
 
-  Widget _middle({required bool ask}) => _over
+  bool get _trump => TrumpTile.wanted(controller.game) && !controller.shuffling;
+
+  Widget _middle({required bool sideways}) => _over
       ? HandOver(controller: controller, onHome: _leave, onReview: _review)
       : Felt(
           controller: controller,
-          question: ask && ActionArea.inTheMiddle(controller)
+          sideways: sideways,
+          question: sideways && ActionArea.inTheMiddle(controller)
               ? _actions(AskStyle.middle)
               : null,
         );
@@ -282,10 +289,19 @@ class _TableScreenState extends State<TableScreen> {
           _back,
           Expanded(
             child: Center(
-              child: ContractLine(
-                game: controller.game,
-                seats: controller.seats,
-              ),
+              child: switch (controller.problem ?? controller.notice) {
+                final note? => SizedBox(
+                  height: 44,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Notice(note, maxWidth: box.maxWidth - 150),
+                  ),
+                ),
+                null => ContractLine(
+                  game: controller.game,
+                  seats: controller.seats,
+                ),
+              },
             ),
           ),
           _quick(room: box.maxWidth > 340),
@@ -297,11 +313,24 @@ class _TableScreenState extends State<TableScreen> {
         child: _board(oneLine: false),
       ),
       const SizedBox(height: 4),
-      Expanded(child: _middle(ask: false)),
+      Expanded(child: _middle(sideways: false)),
       if (!_over) ...[
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 116),
-          child: _actions(AskStyle.below),
+          child: Row(
+            children: [
+              if (_trump)
+                Padding(
+                  padding: const EdgeInsets.only(left: 10),
+                  child: SizedBox(
+                    width: 76,
+                    height: 106,
+                    child: TrumpTile(controller: controller),
+                  ),
+                ),
+              Expanded(child: Center(child: _actions(AskStyle.below))),
+            ],
+          ),
         ),
         Hand(
           controller: controller,
@@ -313,7 +342,7 @@ class _TableScreenState extends State<TableScreen> {
   );
 
   /// Sideways: the score along the top, the whole width for the table, and
-  /// the buttons in the corners beside your cards.
+  /// beside your cards trump on the left and the buttons on the right.
   Widget _wide(BoxConstraints box) {
     final bar = (box.maxHeight * 0.145).clamp(46.0, 80.0);
     final cardWidth = (box.maxHeight * 0.34 / CardView.ratio).clamp(
@@ -340,7 +369,7 @@ class _TableScreenState extends State<TableScreen> {
             ],
           ),
         ),
-        Expanded(child: _middle(ask: true)),
+        Expanded(child: _middle(sideways: true)),
         if (!_over)
           SizedBox(
             height: Hand.heightFor(cardWidth),
@@ -348,12 +377,12 @@ class _TableScreenState extends State<TableScreen> {
               children: [
                 SizedBox(
                   width: corner,
-                  child: _corner([
-                    if (c.game.tricks.isNotEmpty)
-                      SmallButton('Rounds', onTap: _review),
-                    if (playing && c.yourTurn && c.store.hints)
-                      HintButton(controller: c),
-                  ]),
+                  child: _trump
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 2, 4, 2),
+                          child: TrumpTile(controller: c),
+                        )
+                      : null,
                 ),
                 Expanded(
                   child: Hand(controller: c, cardWidth: cardWidth),
@@ -361,12 +390,15 @@ class _TableScreenState extends State<TableScreen> {
                 SizedBox(
                   width: corner,
                   child: playing && !c.game.misdeal
-                      ? _corner([
-                          SizedBox(
-                            width: corner - 8,
-                            child: _actions(AskStyle.side),
+                      ? Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: SizedBox(
+                              width: corner - 8,
+                              child: _actions(AskStyle.side),
+                            ),
                           ),
-                        ])
+                        )
                       : null,
                 ),
               ],
@@ -376,11 +408,4 @@ class _TableScreenState extends State<TableScreen> {
       ],
     );
   }
-
-  Widget _corner(List<Widget> children) => Center(
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Column(mainAxisSize: MainAxisSize.min, children: children),
-    ),
-  );
 }

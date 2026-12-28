@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twentynine/audio.dart';
@@ -35,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deal the cards'));
     await tester.pump();
-    await playUntil(tester, 'Rounds');
+    await playUntil(tester, 'it  +');
     final saved = store.loadMatch()!;
 
     await tester.binding.handlePopRoute();
@@ -75,7 +76,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Hint'));
+    await tester.tap(find.byTooltip('Hint'));
     await tester.pump();
     await tester.pump();
     expect(find.textContaining(RegExp('Hint: (make|take)')), findsOneWidget);
@@ -264,7 +265,10 @@ void main() {
     await tester.tap(find.byTooltip('Mute'));
     await tester.pump();
     expect(store.muted, isTrue);
-    await tester.tap(find.byTooltip('Change look'));
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Change look'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Palace'));
@@ -273,6 +277,44 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     expect(audio.owners, isEmpty);
     await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('the screen stays on while you play', (tester) async {
+    const channel = MethodChannel('twentynine/screen');
+    final asked = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => asked.add(call.arguments),
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    final store = await testStore();
+    await tester.pumpWidget(
+      app(
+        store,
+        home: TableScreen(
+          game: Game(dealer: 3, rules: _anyDeal)..placeBid(17),
+          store: store,
+          think: thinkInline,
+        ),
+      ),
+    );
+    expect(asked, [true]);
+    await tester.pump(const Duration(minutes: 2));
+    await tester.tapAt(const Offset(200, 5));
+    await tester.pump(const Duration(minutes: 2));
+    expect(asked, [true], reason: 'still playing');
+    await tester.pump(const Duration(minutes: 2));
+    expect(asked, [true, false], reason: 'put away');
+    await tester.tapAt(const Offset(200, 5));
+    expect(asked, [true, false, true]);
+    await tester.pumpWidget(const SizedBox());
+    expect(asked, [true, false, true, false], reason: 'left the table');
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('continuing a match does not shuffle again', (tester) async {
@@ -309,7 +351,7 @@ void main() {
     await tester.ensureVisible(find.text('Deal the cards'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deal the cards'));
-    await playUntil(tester, 'Rounds', orStopAt: 'Deal again');
+    await playUntil(tester, 'it  +', orStopAt: 'Deal again');
     expect(store.loadMatch()!.maxBid, 28);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

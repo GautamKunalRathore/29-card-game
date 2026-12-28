@@ -143,7 +143,7 @@ void main() {
     tester,
   ) async {
     await show(tester, plain, size: const Size(360, 760));
-    await tester.tap(find.text('Hint'));
+    await tester.tap(find.byTooltip('Hint'));
     await tester.pump();
     expect(find.textContaining('Close the round'), findsOneWidget);
     await close(tester);

@@ -338,6 +338,7 @@ class HostTable extends ChangeNotifier {
               'rest': c.resting != null,
               'gather': c.gathering,
               'pair': c.showingPair,
+              'trump': c.showingTrump,
               'problem': _missing(seat),
             });
       if (message == friend._sent) continue;

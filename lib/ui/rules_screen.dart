@@ -29,8 +29,8 @@ List<String> ruleNotes(Rules r) {
           ? 'The 7th card needs no point of its suit'
           : 'The 7th card needs another point of its suit',
     if (!r.pair) 'No King and Queen pair',
-    if (!r.openerTrumps) 'Whoever opens trump may play any card',
-    if (r.trumpWaits) "The bidder can't lead trump before it is open",
+    if (!r.openerTrumps) 'Whoever shows trump may play any card',
+    if (r.trumpWaits) "The bidder can't lead trump before it is shown",
     if (!r.single)
       'No single hands'
     else if (r.singlePoints != usual.singlePoints)
@@ -341,14 +341,14 @@ class RulesScreen extends StatelessWidget {
         onChanged: (v) => set(r.copyWith(pair: v)),
       ),
       Toggle(
-        'Open it, play it',
-        detail: 'Whoever opens trump must play one if they can',
+        'Show it, play it',
+        detail: 'Whoever shows trump must play one if they can',
         value: r.openerTrumps,
         onChanged: (v) => set(r.copyWith(openerTrumps: v)),
       ),
       Toggle(
         'Trump has to wait',
-        detail: "The bidder can't lead trump before it is open",
+        detail: "The bidder can't lead trump before it is shown",
         value: r.trumpWaits,
         onChanged: (v) => set(r.copyWith(trumpWaits: v)),
       ),

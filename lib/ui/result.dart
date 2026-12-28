@@ -195,7 +195,7 @@ class HandOver extends StatelessWidget {
     VoidReason.fourJacks =>
       '${seats.does(g.voidSeat, 'have', 'has')} all four Jacks',
     VoidReason.noTrumps => 'The defenders hold no trumps',
-    VoidReason.neverOpened => 'Nobody opened trump',
+    VoidReason.neverOpened => 'Nobody showed trump',
     VoidReason.noPoints =>
       '${seats.does(g.voidSeat, 'have', 'has')} no J, 9, A or 10',
     VoidReason.noTrumpPoint =>

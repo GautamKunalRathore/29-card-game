@@ -257,6 +257,7 @@ class GuestController extends TableController {
     resting = m['rest'] as bool ? game.lastTrick : null;
     gathering = m['gather'] as bool;
     showingPair = m['pair'] as bool;
+    showingTrump = m['trump'] as bool;
     problem = m['problem'] as String?;
     _cutOff = false;
     if (first) {

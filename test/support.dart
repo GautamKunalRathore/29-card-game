@@ -110,7 +110,7 @@ Future<void> playUntil(
       'Next hand',
       'Deal again',
       'No',
-      'Open trump',
+      'Show trump',
       'Show pair',
     ]) {
       final f = find.text(label);
@@ -134,9 +134,12 @@ Future<void> playUntil(
         target = find.widgetWithText(OutlinedButton, 'Pass');
       } else {
         final cards = find.descendant(
-          of: find.byType(Hand),
+          of: find.descendant(
+            of: find.byType(Hand),
+            matching: find.byType(AnimatedPositioned),
+          ),
           matching: find.byWidgetPredicate(
-            (w) => w is GestureDetector && w.onTap != null,
+            (w) => w is Semantics && w.properties.button == true,
           ),
         );
         if (cards.evaluate().isNotEmpty) {

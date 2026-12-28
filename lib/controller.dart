@@ -87,6 +87,12 @@ abstract class TableController extends ChangeNotifier {
   /// True while King and Queen of trump lie on the table to be seen.
   bool showingPair = false;
 
+  /// True for a moment after trump was shown, so that nobody misses it.
+  bool showingTrump = false;
+
+  /// Who showed trump, or -1 if it came out by itself.
+  int trumpShownBy = -1;
+
   /// Short announcement such as "Trump is Hearts".
   String? notice;
 
@@ -95,6 +101,9 @@ abstract class TableController extends ChangeNotifier {
 
   Hint? hint;
   bool hintLoading = false;
+
+  /// What to show beside the cards, the most important first.
+  String? get message => problem ?? notice ?? hint?.text;
 
   @protected
   bool disposed = false;
@@ -114,7 +123,8 @@ abstract class TableController extends ChangeNotifier {
   bool get waitingLong => false;
   void playForFriend() {}
 
-  bool get _quietTable => resting == null && !shuffling && !showingPair;
+  bool get _quietTable =>
+      resting == null && !shuffling && !showingPair && !showingTrump;
   bool get yourTurn => game.actor == you && _quietTable;
   bool get handFinished => game.actor < 0 && _quietTable;
 
@@ -132,6 +142,38 @@ abstract class TableController extends ChangeNotifier {
   /// Whether to offer you a single hand.
   bool get maySingle =>
       game.phase == Phase.single && game.actor == you && game.worthSingle(you);
+
+  /// Whether you may show trump right now.
+  bool get mayShowTrump => yourTurn && game.canReveal;
+
+  /// A tap on trump shows it to everybody if you may do that. Otherwise it
+  /// tells you what there is to know about it.
+  void tapTrump() {
+    if (mayShowTrump) return act(const Move.open());
+    announce(
+      game.soloist >= 0
+          ? 'A single hand has no trump'
+          : game.trumpOpen
+          ? 'Trump is ${game.trump!.label}'
+          : game.bidder == you
+          ? 'Only you know it until somebody shows it'
+          : "You can show it when you can't follow suit",
+    );
+  }
+
+  /// A tap on one of your cards that you may not play now tells you why.
+  void tapBlocked() {
+    final legal = yourTurn ? game.legalCards : const <PlayingCard>[];
+    if (legal.isEmpty) return;
+    final led = game.ledSuit;
+    announce(
+      led != null && legal.first.suit == led
+          ? 'Follow suit: you have ${led.label}'
+          : game.mustTrump
+          ? 'You showed trump, so play one'
+          : "You can't lead trump until it is shown",
+    );
+  }
 
   /// Makes one of your moves.
   void act(Move move);
@@ -185,7 +227,7 @@ abstract class TableController extends ChangeNotifier {
       case Act.single:
         return Hint(answer('play single'));
       case Act.open:
-        return const Hint('Hint: open trump');
+        return const Hint('Hint: show trump');
       case Act.pair:
         return const Hint('Hint: show your pair');
       case Act.close:
@@ -214,6 +256,8 @@ abstract class TableController extends ChangeNotifier {
   @protected
   void react(Snapshot before) {
     hint = null;
+    // You have read it, or it does not matter any more.
+    if (before.actor == you) notice = null;
     if (game.playedMask & ~before.played != 0 ||
         before.phase == Phase.chooseTrump && game.trumpChosen) {
       audio.play(Sfx.card);
@@ -234,11 +278,9 @@ abstract class TableController extends ChangeNotifier {
     } else if (game.soloist >= 0 && before.soloist < 0) {
       announce('${seats.does(game.soloist, 'play')} single!');
     } else if (opened) {
-      announce(
-        game.playedMask == before.played && before.actor >= 0
-            ? '${seats.does(before.actor, 'open')} trump: ${game.trump!.label}'
-            : 'Trump is ${game.trump!.label}',
-      );
+      // This is shown on the table, see [showingTrump].
+      notice = null;
+      trumpShownBy = game.playedMask == before.played ? before.actor : -1;
     } else if (before.phase == Phase.chooseTrump &&
         game.trumpChosen &&
         game.seventh) {
@@ -450,6 +492,9 @@ class GameController extends TableController {
       } else if (showingPair) {
         await _pause(2200);
         showingPair = false;
+      } else if (showingTrump) {
+        await _pause(2000);
+        showingTrump = false;
       } else if (game.actor < 0) {
         if (!game.misdeal) break;
         // Time to see whose cards were no good.
@@ -522,6 +567,9 @@ class GameController extends TableController {
     _moves++;
     if (game.tricksDone > before.tricks) resting = game.lastTrick;
     if (game.pairSeat >= 0 && before.pairSeat < 0) showingPair = true;
+    if (game.trumpOpen && !before.trumpOpen && game.actor >= 0) {
+      showingTrump = true;
+    }
     react(before);
     // Otherwise the last cards have to leave the table first.
     if (move.act == Act.close) handSound();
