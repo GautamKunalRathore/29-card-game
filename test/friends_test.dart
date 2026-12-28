@@ -168,9 +168,11 @@ void main() {
     final read = {
       for (final name in phones.keys) name: phones[name]!.heard.length,
     };
-    for (var step = 0; step < 900; step++) {
+    for (var step = 0; checked < 1000; step++) {
+      expect(step, lessThan(6000));
       await everyonePlays(tester);
       final g = host.controller!.game;
+      if (g.phase == Phase.matchOver) host.controller!.playAgain();
       for (final name in phones.keys) {
         final heard = phones[name]!.heard;
         for (final text in heard.skip(read[name]!)) {
@@ -195,7 +197,6 @@ void main() {
       }
     }
     expect(seats.values.toSet(), {1, 2, 3});
-    expect(checked, greaterThan(1000));
     await close(tester);
   });
 

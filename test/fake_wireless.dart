@@ -47,6 +47,12 @@ class FakeWireless implements Wireless {
     }
   }
 
+  /// Somebody switches Bluetooth on in the phone's settings.
+  void switchOn() {
+    state = WirelessState.ready;
+    _events.add(const SwitchedOn());
+  }
+
   /// Nothing gets through any more, but nobody is told.
   void goSilent() => _links.updateAll((_, _) => (FakeWireless(room, '?'), 0));
 

@@ -162,7 +162,7 @@ class HostTable extends ChangeNotifier {
       case LinkClosed(:final link):
         final seat = _seatOf((f) => f.link == link);
         if (seat != null) _lost(seat);
-      case PhoneFound() || SearchEnded():
+      case PhoneFound() || SearchEnded() || SwitchedOn():
         break;
     }
   }

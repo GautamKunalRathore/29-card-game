@@ -262,6 +262,15 @@ void main() {
         usable ? findsOneWidget : findsNothing,
       );
       final again = find.text('Try again');
+      if (state == WirelessState.off) {
+        radio.switchOn();
+        await settle(tester, 200);
+        expect(find.textContaining(says), findsNothing);
+        expect(find.text('Redmi'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await settle(tester, 200);
+        return;
+      }
       if (state == WirelessState.unsupported) {
         expect(again, findsNothing);
       } else {
@@ -310,6 +319,16 @@ void main() {
     );
     await settle(tester, 200);
     expect(find.textContaining('Bluetooth has to be on'), findsOneWidget);
+    // It goes on by itself once Bluetooth is there, however that came about.
+    radio
+      ..visibleFor = 300
+      ..switchOn();
+    await settle(tester, 200);
+    expect(find.textContaining('New phones can find it'), findsOneWidget);
+    final shown = radio.shown;
+    radio.switchOn();
+    await settle(tester, 200);
+    expect(radio.shown, shown, reason: 'nothing to do any more');
     await tester.pumpWidget(const SizedBox());
     await settle(tester, 200);
   });

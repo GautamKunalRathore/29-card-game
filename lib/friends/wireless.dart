@@ -28,6 +28,11 @@ class SearchEnded extends WirelessEvent {
   const SearchEnded();
 }
 
+/// Bluetooth has just been switched on, perhaps in the phone's settings.
+class SwitchedOn extends WirelessEvent {
+  const SwitchedOn();
+}
+
 class LinkMessage extends WirelessEvent {
   const LinkMessage(this.link, this.text);
   final int link;
@@ -83,6 +88,7 @@ class BluetoothWireless implements Wireless {
     'found' => PhoneFound(e[1] as String, e[2] as String, paired: e[3] as bool),
     'message' => LinkMessage(e[1] as int, e[2] as String),
     'closed' => LinkClosed(e[1] as int),
+    'on' => const SwitchedOn(),
     _ => const SearchEnded(),
   };
 

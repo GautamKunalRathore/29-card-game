@@ -143,17 +143,22 @@ class _HostScreenState extends State<HostScreen> {
   /// Seconds left in which others can find this phone.
   int _visible = 0;
   Timer? _countdown;
+  late final StreamSubscription<WirelessEvent> _events;
 
   @override
   void initState() {
     super.initState();
     table.addListener(_changed);
+    _events = widget.radio.events.listen((event) {
+      if (event is SwitchedOn && _state == WirelessState.off) _open();
+    });
     _open();
   }
 
   @override
   void dispose() {
     _countdown?.cancel();
+    _events.cancel();
     table
       ..removeListener(_changed)
       ..dispose();
@@ -343,6 +348,8 @@ class _JoinScreenState extends State<JoinScreen> {
           setState(() => _found[event.address] = event);
         case SearchEnded():
           setState(() => _searching = false);
+        case SwitchedOn():
+          if (_state == WirelessState.off) _open();
         case LinkMessage() || LinkClosed():
           break;
       }

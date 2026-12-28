@@ -90,8 +90,10 @@ class Bluetooth(private val activity: Activity, messenger: BinaryMessenger) :
                 BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> emit("searched")
                 BluetoothAdapter.ACTION_STATE_CHANGED -> {
                     val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0)
+                    if (state != BluetoothAdapter.STATE_ON) return
                     // Switching Bluetooth off and on again closes the doors.
-                    if (state == BluetoothAdapter.STATE_ON && hosting) listen()
+                    if (hosting) listen()
+                    emit("on")
                 }
             }
         }
