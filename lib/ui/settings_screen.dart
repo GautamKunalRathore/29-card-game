@@ -69,6 +69,37 @@ class PartnerChoice extends StatelessWidget {
   );
 }
 
+class MatchLength extends StatelessWidget {
+  const MatchLength({super.key, required this.store});
+  final Store store;
+
+  @override
+  Widget build(BuildContext context) => Choice(
+    title: 'Match length',
+    values: const [3, 6],
+    value: store.target,
+    label: (t) => t == 3 ? 'Quick (±3)' : 'Classic (±6)',
+    onChanged: (t) => store.target = t,
+  );
+}
+
+/// All house rules, folded away until somebody wants them.
+class HouseRules extends StatelessWidget {
+  const HouseRules({super.key, required this.store});
+  final Store store;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    shape: const Border(),
+    title: const Text(
+      'House rules',
+      style: TextStyle(fontWeight: FontWeight.w700),
+    ),
+    children: [RuleSwitches(store: store)],
+  );
+}
+
 class RuleSwitches extends StatelessWidget {
   const RuleSwitches({super.key, required this.store});
   final Store store;
@@ -78,6 +109,22 @@ class RuleSwitches extends StatelessWidget {
     final r = store.rules;
     return Column(
       children: [
+        Choice(
+          title: 'Shuffle again if someone has no points',
+          values: MinPoints.values,
+          value: r.minPoints,
+          label: (m) => m.label,
+          blurb: switch (r.minPoints) {
+            MinPoints.off => 'The hand is played whatever the cards are.',
+            MinPoints.firstFour =>
+              'Everyone needs a J, 9, A or 10 among their first four cards. '
+                  'If the 7th card is trump, the bidder needs one in that suit.',
+            MinPoints.allEight =>
+              'Everyone needs a J, 9, A or 10 once all cards are dealt. If '
+                  'the 7th card is trump, the bidder needs one in that suit.',
+          },
+          onChanged: (m) => store.rules = r.copyWith(minPoints: m),
+        ),
         _switch(
           '7th card trump',
           'The bidder may let their 7th card decide',
@@ -92,7 +139,7 @@ class RuleSwitches extends StatelessWidget {
         ),
         _switch(
           'King and Queen pair',
-          'Moves the target by 4',
+          'Showing it moves the bid by 4, but not below 16',
           r.pair,
           (v) => store.rules = r.copyWith(pair: v),
         ),
@@ -125,6 +172,12 @@ class RuleSwitches extends StatelessWidget {
           'Taking less than half the bid costs double',
           r.halfPenalty,
           (v) => store.rules = r.copyWith(halfPenalty: v),
+        ),
+        _switch(
+          'Trump has to wait',
+          "The bidder can't lead trump before it is open",
+          r.trumpWaits,
+          (v) => store.rules = r.copyWith(trumpWaits: v),
         ),
       ],
     );
@@ -250,8 +303,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Works offline. No ads, no accounts, no data collected. '
-                  'Your match and settings stay on this phone.',
+                  'Works offline. No ads, no accounts, and nothing is sent to '
+                  'us or anyone on the internet. Your match and settings stay '
+                  'on this phone.',
                   style: TextStyle(color: context.look.soft),
                 ),
                 TextButton(

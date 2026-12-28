@@ -13,6 +13,7 @@ import 'package:twentynine/engine/game.dart';
   int bids,
   int slowest,
   int allPassed,
+  int misdeals,
 })
 arena(Difficulty a, Difficulty b, int hands, int seed) {
   final r = Random(seed);
@@ -23,7 +24,8 @@ arena(Difficulty a, Difficulty b, int hands, int seed) {
       net = 0,
       bids = 0,
       slowest = 0,
-      allPassed = 0;
+      allPassed = 0,
+      misdeals = 0;
   var g = Game(random: r);
   while (scored < hands) {
     if (g.actor >= 0) {
@@ -33,7 +35,8 @@ arena(Difficulty a, Difficulty b, int hands, int seed) {
       continue;
     }
     if (g.phase == Phase.voided) {
-      voided++;
+      // Cards thrown in before the bidding say nothing about the players.
+      g.misdeal ? misdeals++ : voided++;
       if (g.voidReason == VoidReason.allPassed) allPassed++;
       g.nextHand();
       continue;
@@ -53,6 +56,7 @@ arena(Difficulty a, Difficulty b, int hands, int seed) {
     bids: bids,
     slowest: slowest,
     allPassed: allPassed,
+    misdeals: misdeals,
   );
 }
 

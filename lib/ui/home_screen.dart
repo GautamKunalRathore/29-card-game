@@ -5,8 +5,10 @@ import '../controller.dart';
 import '../engine/ai.dart';
 import '../engine/cards.dart';
 import '../engine/game.dart';
+import '../friends/wireless.dart';
 import '../store.dart';
 import 'card_view.dart';
+import 'friends_screen.dart';
 import 'learn_screen.dart';
 import 'score_board.dart';
 import 'settings_screen.dart';
@@ -20,10 +22,14 @@ class HomeScreen extends StatefulWidget {
     required this.store,
     this.think = thinkInBackground,
     this.audio = const GameAudio(),
+    this.radio,
   });
   final Store store;
   final Think think;
   final GameAudio audio;
+
+  /// How to reach other phones. Bluetooth unless a test says otherwise.
+  final Wireless? radio;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -31,6 +37,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   Store get store => widget.store;
+  late final Wireless radio = widget.radio ?? BluetoothWireless();
 
   Future<void> _open(Widget screen) async {
     await Navigator.of(context)
@@ -113,6 +120,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     const SizedBox(height: 12),
                     OutlinedButton(
+                      onPressed: () => _open(
+                        FriendsScreen(
+                          store: store,
+                          radio: radio,
+                          think: widget.think,
+                          audio: widget.audio,
+                        ),
+                      ),
+                      child: const Text('Play with friends'),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
                       onPressed: () => _open(const LearnScreen()),
                       child: const Text('How to play'),
                     ),
@@ -147,8 +166,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
-
-/// Scores are shown the way players say them: +3, 0, −2.
 
 class _Fan extends StatelessWidget {
   const _Fan();
@@ -200,22 +217,8 @@ class _NewMatchSheet extends StatelessWidget {
               blurb: '${store.difficulty.blurb}.',
               onChanged: (d) => store.difficulty = d,
             ),
-            Choice(
-              title: 'Match length',
-              values: const [3, 6],
-              value: store.target,
-              label: (t) => t == 3 ? 'Quick (±3)' : 'Classic (±6)',
-              onChanged: (t) => store.target = t,
-            ),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              shape: const Border(),
-              title: const Text(
-                'House rules',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              children: [RuleSwitches(store: store)],
-            ),
+            MatchLength(store: store),
+            HouseRules(store: store),
             if (store.loadMatch() != null) ...[
               const SizedBox(height: 8),
               const Text(

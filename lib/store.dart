@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -228,6 +229,12 @@ class Store extends ChangeNotifier {
     single: _flag('ruleSingle', fallback: true),
     highBids: _flag('ruleHighBids', fallback: false),
     halfPenalty: _flag('ruleHalf', fallback: false),
+    minPoints: _enum(
+      'ruleMinPoints',
+      MinPoints.values,
+      const Rules().minPoints,
+    ),
+    trumpWaits: _flag('ruleTrumpWaits', fallback: false),
   );
   set rules(Rules r) {
     _prefs
@@ -238,7 +245,9 @@ class Store extends ChangeNotifier {
       ..setBool('ruleSeventh', r.seventh)
       ..setBool('ruleSingle', r.single)
       ..setBool('ruleHighBids', r.highBids)
-      ..setBool('ruleHalf', r.halfPenalty);
+      ..setBool('ruleHalf', r.halfPenalty)
+      ..setString('ruleMinPoints', r.minPoints.name)
+      ..setBool('ruleTrumpWaits', r.trumpWaits);
     notifyListeners();
   }
 
@@ -261,18 +270,98 @@ class Store extends ChangeNotifier {
     if (won) _prefs.setInt('won', this.won + 1);
   }
 
+  /// What friends see at a table over Bluetooth.
+  String get playerName => _prefs.getString('playerName') ?? '';
+  set playerName(String v) {
+    _prefs.setString('playerName', v);
+    notifyListeners();
+  }
+
+  /// A random number that lets a friend's phone give you your seat back after
+  /// a lost connection. It says nothing about you or your phone.
+  String get playerId {
+    if (_prefs.getString('playerId') case final id?) return id;
+    final random = Random.secure();
+    final id = [
+      for (var i = 0; i < 16; i++)
+        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+    _prefs.setString('playerId', id);
+    return id;
+  }
+
+  /// Tables this phone has joined, the last one first. A phone can only be
+  /// found for a few minutes, but can be called again at any time.
+  List<KnownTable> get knownTables {
+    try {
+      return [
+        for (final t in jsonDecode(_prefs.getString('tables') ?? '[]') as List)
+          KnownTable.fromJson(t as List),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  void rememberTable(KnownTable table) => _prefs.setString(
+    'tables',
+    jsonEncode([
+      table.toJson(),
+      for (final t
+          in knownTables.where((t) => t.address != table.address).take(5))
+        t.toJson(),
+    ]),
+  );
+
   void save(Game g) => _prefs.setString('match', jsonEncode(g.toJson()));
   void clearMatch() => _prefs.remove('match');
 
-  /// The unfinished match, or null. A damaged save is dropped, not fatal.
-  Game? loadMatch() {
-    final text = _prefs.getString('match');
+  /// The unfinished match, or null.
+  Game? loadMatch() => _load('match', Game.fromJson);
+
+  /// The unfinished match of a table with friends, kept by its host.
+  void saveTable(SavedTable t) =>
+      _prefs.setString('table', jsonEncode(t.toJson()));
+  void clearTable() => _prefs.remove('table');
+  SavedTable? loadTable() => _load('table', SavedTable.fromJson);
+
+  /// Reads something saved. If it is damaged it is dropped, not fatal.
+  T? _load<T>(String key, T Function(Map<String, dynamic>) read) {
+    final text = _prefs.getString(key);
     if (text == null) return null;
     try {
-      return Game.fromJson(jsonDecode(text) as Map<String, dynamic>);
+      return read(jsonDecode(text) as Map<String, dynamic>);
     } catch (_) {
-      clearMatch();
+      _prefs.remove(key);
       return null;
     }
   }
+}
+
+/// A match with friends and who sat where.
+class SavedTable {
+  const SavedTable(this.game, this.friends);
+  final Game game;
+
+  /// Seat number of each friend, by [Store.playerId].
+  final Map<String, int> friends;
+
+  Map<String, dynamic> toJson() => {'game': game.toJson(), 'friends': friends};
+  static SavedTable fromJson(Map<String, dynamic> j) => SavedTable(
+    Game.fromJson(j['game'] as Map<String, dynamic>),
+    (j['friends'] as Map).cast<String, int>(),
+  );
+}
+
+/// A friend's phone that this one has played with.
+class KnownTable {
+  const KnownTable(this.address, this.phone, this.host);
+  final String address, phone;
+
+  /// What the friend called themself.
+  final String host;
+
+  List<String> toJson() => [address, phone, host];
+  static KnownTable fromJson(List<dynamic> j) =>
+      KnownTable(j[0] as String, j[1] as String, j[2] as String);
 }

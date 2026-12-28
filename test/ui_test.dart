@@ -10,6 +10,7 @@ import 'package:twentynine/engine/cards.dart';
 import 'package:twentynine/engine/game.dart';
 import 'package:twentynine/store.dart';
 import 'package:twentynine/ui/card_view.dart';
+import 'package:twentynine/ui/felt.dart';
 import 'package:twentynine/ui/learn_screen.dart';
 import 'package:twentynine/ui/settings_screen.dart';
 import 'package:twentynine/ui/style_screen.dart';
@@ -17,6 +18,9 @@ import 'package:twentynine/ui/table_screen.dart';
 import 'package:twentynine/ui/theme.dart';
 
 import 'support.dart';
+
+/// No cards are too poor to play, so that a match can start anywhere.
+const _anyDeal = Rules(minPoints: MinPoints.off);
 
 void main() {
   setUpAll(loadFonts);
@@ -50,7 +54,7 @@ void main() {
     await tester.tap(find.textContaining('Continue match'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Trump'), findsOneWidget);
+    expect(find.byType(TrumpTile), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -60,7 +64,7 @@ void main() {
   ) async {
     setScreen(tester, const Size(800, 360));
     final store = await testStore({'tapTwice': true, 'speed': 'fast'});
-    final g = Game(dealer: 3)..placeBid(17);
+    final g = Game(dealer: 3, rules: _anyDeal)..placeBid(17);
     for (var i = 0; i < 3; i++) {
       g.pass();
     }
@@ -229,7 +233,11 @@ void main() {
           game: Game(
             target: 3,
             random: Random(3),
-            rules: const Rules(single: false),
+            rules: const Rules(
+              pair: false,
+              single: false,
+              minPoints: MinPoints.off,
+            ),
           ),
           store: store,
           think: thinkInline,
@@ -271,7 +279,7 @@ void main() {
     final store = await testStore();
     final audio = RecordingAudio();
     final c = GameController(
-      Game(dealer: 3)..placeBid(17),
+      Game(dealer: 3, rules: _anyDeal)..placeBid(17),
       store,
       think: thinkInline,
       audio: audio,
@@ -339,7 +347,7 @@ void main() {
   });
 
   test('a saved match keeps its place', () {
-    final g = Game(dealer: 3)..placeBid(17);
+    final g = Game(dealer: 3, rules: _anyDeal)..placeBid(17);
     expect(Game.fromJson(g.toJson()).actor, 1);
   });
 }

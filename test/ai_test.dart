@@ -34,11 +34,16 @@ void main() {
 
   /// Seat 0 has bid 16 and holds [mine]; [stock] is what they get next.
   Game bought(String mine, {String? next}) {
-    final g = Game(dealer: 3, random: Random(1))
-      ..placeBid(16)
-      ..pass()
-      ..pass()
-      ..pass();
+    final g =
+        Game(
+            dealer: 3,
+            random: Random(1),
+            rules: const Rules(minPoints: MinPoints.off),
+          )
+          ..placeBid(16)
+          ..pass()
+          ..pass()
+          ..pass();
     List<PlayingCard> cards(String s) =>
         s.split(' ').map(PlayingCard.parse).toList();
     final own = cards(mine), later = next == null ? null : cards(next);
@@ -84,7 +89,11 @@ void main() {
     int bids(RiskStyle style) {
       var n = 0;
       for (var seed = 0; seed < 150; seed++) {
-        final g = Game(dealer: 3, random: Random(seed));
+        final g = Game(
+          dealer: 3,
+          random: Random(seed),
+          rules: const Rules(minPoints: MinPoints.off),
+        );
         Ai(Difficulty.hard, Random(seed), style).act(g);
         if (g.bid > 0) n++;
       }

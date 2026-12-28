@@ -7,9 +7,11 @@ import 'package:twentynine/controller.dart';
 import 'package:twentynine/engine/ai.dart';
 import 'package:twentynine/engine/cards.dart';
 import 'package:twentynine/engine/game.dart';
+import 'package:twentynine/engine/move.dart';
 import 'package:twentynine/store.dart';
 import 'package:twentynine/ui/card_back.dart';
 import 'package:twentynine/ui/card_view.dart';
+import 'package:twentynine/ui/felt.dart';
 import 'package:twentynine/ui/score_board.dart';
 import 'package:twentynine/ui/settings_screen.dart';
 import 'package:twentynine/ui/table_screen.dart';
@@ -37,18 +39,12 @@ Game bought(String mine, {int dealer = 3}) {
 }
 
 /// The others never double, never play alone, and otherwise play as usual.
-Future<Game> quiet(Game game, Difficulty level, RiskStyle style) async {
-  final g = game.copy(Random(2))..history = List.of(game.history);
-  switch (g.phase) {
-    case Phase.doubling:
-      g.answerDouble(false);
-    case Phase.single:
-      g.answerSingle(false);
-    default:
-      Ai(Difficulty.easy, Random(2)).act(g);
-  }
-  return g;
-}
+Future<Move> quiet(Game game, Difficulty level, RiskStyle style) async =>
+    switch (game.phase) {
+      Phase.doubling => const Move.double_(yes: false),
+      Phase.single => const Move.single(yes: false),
+      _ => Ai(Difficulty.easy, Random(2)).decide(game),
+    };
 
 void main() {
   setUpAll(loadFonts);
@@ -93,13 +89,13 @@ void main() {
     tester,
   ) async {
     await show(tester, bought('JS 9S AH 7C QD KD 8H 10C'));
-    expect(find.text('Secret'), findsNothing);
+    expect(find.text('Your secret'), findsNothing);
     await tester.tap(find.byKey(const ValueKey(Suit.spades)));
     await wait(tester, find.text('Your lead'));
     for (final code in 'JS 9S AH 7C QD KD 8H 10C'.split(' ')) {
       expect(inHand(code), findsOneWidget);
     }
-    expect(find.text('Secret'), findsOneWidget);
+    expect(find.text('Your secret'), findsOneWidget);
     await close(tester);
   });
 
@@ -139,7 +135,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(store.loadMatch()!.soloist, GameController.you);
     expect(find.text('Sits out'), findsOneWidget);
-    expect(find.text('You play single. Win every round'), findsOneWidget);
+    expect(find.text('Win every round'), findsOneWidget);
 
     // Leading the loser first ends it at once.
     await tester.tap(inHand('7D'));
@@ -197,9 +193,7 @@ void main() {
           return quiet(game, level, style);
         }
         alone = true;
-        return game.copy(Random(1))
-          ..history = List.of(game.history)
-          ..answerSingle(true);
+        return const Move.single(yes: true);
       },
       size: const Size(360, 760),
     );
@@ -309,10 +303,10 @@ void main() {
       return GameController(g, store, think: quiet);
     }
 
-    final high = won(21)..act((g) => g.chooseTrump(Suit.clubs));
+    final high = won(21)..act(Move.trump(Suit.clubs));
     expect(high.game.stake, 2);
     expect(high.notice, 'A bid of 21 counts double');
-    final low = won(17)..act((g) => g.chooseSeventh());
+    final low = won(17)..act(const Move.seventh());
     expect(low.notice, 'Your 7th card will be trump');
     high.dispose();
     low.dispose();
@@ -343,11 +337,18 @@ void main() {
       MaterialApp(
         theme: buildThemeForTest(),
         home: Scaffold(
-          body: ScoreBoard(
+          body: Column(
             key: UniqueKey(),
-            game: g,
-            onScores: () {},
-            onRounds: () {},
+            children: [
+              ScoreBoard(
+                game: g,
+                seats: const Seats(),
+                onScores: () {},
+                onRounds: () {},
+                oneLine: true,
+              ),
+              TrumpTile(game: g),
+            ],
           ),
         ),
       ),
@@ -360,9 +361,10 @@ void main() {
     );
     expect(find.text('of 18'), findsOneWidget);
     expect(
-      find.text('Right bid 18, 17 more needed', findRichText: true),
+      find.text('Right bid 18, 17 to go', findRichText: true),
       findsOneWidget,
     );
+    expect(find.bySemanticsLabel('Rounds. Us 5. Them 1.'), findsOneWidget);
     // Their secret suit is not given away.
     expect(find.text('Hidden'), findsOneWidget);
     expect(find.byType(CardBack), findsOneWidget);
@@ -395,6 +397,8 @@ void main() {
       'Single hand',
       'High bids count double',
       'Heavy loss',
+      'Trump has to wait',
+      'All 8 cards',
     ]) {
       await tester.tap(find.text(rule));
       await tester.pump();
@@ -404,5 +408,6 @@ void main() {
       (r.seventh, r.single, r.highBids, r.halfPenalty),
       (false, false, true, true),
     );
+    expect((r.minPoints, r.trumpWaits), (MinPoints.allEight, true));
   });
 }

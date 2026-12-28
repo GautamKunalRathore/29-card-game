@@ -2,11 +2,17 @@
 
 **App name** (30 max): 29 Card Game: Offline, No Ads
 
-**Short description** (80 max): Play 29 offline with a partner and cards you choose. Free, with no ads.
+**Short description** (80 max): Play 29 offline, alone or with friends over Bluetooth. Free, with no ads.
 
 **Full description**
 
-Play 29, the classic Indian trick-taking card game, with a partner you can choose. No ads, no internet, nothing locked.
+Play 29, the classic Indian trick-taking card game, alone or with friends in the same room. No ads, no internet, nothing locked.
+
+PLAY WITH FRIENDS, WITHOUT INTERNET
+• Two to four people, each on their own Android phone
+• The phones are linked by Bluetooth: on a train, on a terrace, anywhere
+• The computer takes the empty seats
+• Lost the connection? You get your seat and cards back
 
 YOUR PARTNER, YOUR WAY
 Pick a careful, balanced or bold partner. Whichever you choose, your partner always plays at full strength. The difficulty setting only changes your opponents.
@@ -16,13 +22,16 @@ Every deal is a plain random shuffle, and the computer players never see your ca
 
 PLAYED THE WAY YOU KNOW IT
 • Choose trump in secret, or let your 7th card decide
+• Show King and Queen of trump: 4 off your bid, or 4 on top of theirs
+• No points in your first cards? They are shuffled again
 • Play single: alone, no trump, all 8 rounds for 3 points
 • The score is kept on cards: red hearts when you win, black spades when you lose
-• See at a glance who took each round and how many points
+• Trump in the middle of the table, and who took each round along the top
 
 YOUR HOUSE RULES, FREE
 • 7th card trump and single hands on or off
 • King and Queen pair on or off
+• Shuffle again on four cards, on eight, or never
 • Double and redouble on or off
 • Dealer must bid 16 when everyone passes
 • Last round point, for bids up to 29
@@ -43,7 +52,7 @@ LEARN AS YOU PLAY
 • Tap Hint when you are not sure what to play
 • Easy, Medium and Hard opponents
 
-Your match saves itself, so you can stop and continue at any time. No sign-up, and no data collected.
+Your match saves itself, so you can stop and continue at any time. No sign-up, and nothing about you goes to a server.
 
 **Category:** Games > Card  **Price:** Free  **Contains ads:** No
 
@@ -53,10 +62,11 @@ Your match saves itself, so you can stop and continue at any time. No sign-up, a
 
 ## App content answers
 
-- Data safety: no data collected, no data shared
+- Data safety: decide this before the first upload. The app has no internet permission and sends nothing to a server. But in a game with friends it sends the name the player typed and a random number to the phones at the same table over Bluetooth. Google calls it collecting when an app transmits data off the device, and its help page does not mention a direct link between phones. The careful answer is to declare: Personal info > Name, and Device or other IDs; collected, not shared, optional, for app functionality, not used for tracking. If you answer "no data collected" instead, be ready to explain it in a review.
+- Permissions: nearby devices (Android 12 and later) and location (up to Android 11 only, because Android requires it for a Bluetooth search). Location is never read, and there is no background location to declare.
 - Ads: no
 - App access: all functionality available without special access
-- Content rating questionnaire: category Game; a card game with no betting, no money or prizes, no violence, no user interaction. Answer the questions about gambling themes truthfully: bids are points, never money or chips.
+- Content rating questionnaire: category Game; a card game with no betting, no money or prizes, no violence. Players at the same table see each other's chosen names, but there is no chat and nothing else to exchange. Answer the question about interaction between users from its exact wording. Answer the questions about gambling themes truthfully: bids are points, never money or chips.
 - Target audience: 13 and over is simplest. Including younger ages brings in the Families policy.
 - Financial features, health, government, news: no
 - Advertising ID: not used

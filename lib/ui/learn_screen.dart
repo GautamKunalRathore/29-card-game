@@ -73,9 +73,10 @@ const lessons = [
   Lesson(
     title: 'The pair',
     text:
-        'King and Queen of trump in one hand are a pair. It counts once trump '
-        'is open and that side wins a round. The bidders then need 4 points '
-        'fewer (never below 16). If defenders have it, bidders need 4 more.',
+        'King and Queen of trump in one hand are a pair. Once trump is open '
+        'and your side has won a round, tap Show pair on your turn. If the '
+        'bidding side shows it, the bid drops by 4, but never below 16. If '
+        'the other side shows it, the bid goes up by 4.',
     question: 'Trump is spades. Which two cards are the pair?',
     cards: ['KS', 'JS', 'QS', 'KH'],
     right: {'KS', 'QS'},
@@ -276,9 +277,13 @@ const _rules = [
         'from 1 to 2. The bidding side may then redouble it to 4.',
   ),
   (
-    'Redeals',
-    'The hand is dealt again if one player holds all four Jacks, or if the '
-        'defenders have no trumps at all.',
+    'Shuffling again',
+    'Everyone needs at least one point card: a J, 9, A or 10. If somebody has '
+        'none among their first four cards, those cards are shown and the '
+        'same dealer shuffles again. If the 7th card is trump, the bidder '
+        'needs a point card of that suit, and the 7th card itself counts. '
+        'The hand is also dealt again if one player holds all four Jacks, or '
+        'if the defenders have no trumps at all.',
   ),
   (
     'Playing',
@@ -308,10 +313,11 @@ const _rules = [
   ),
   (
     'Pair',
-    'King and Queen of trump in one hand count once trump is open and that '
-        'side wins a round, if neither has been played. Bidders with the pair '
-        'need 4 fewer, but at least 16. Against the pair they need 4 more, '
-        'but at most 28. The game declares it for you.',
+    'King and Queen of trump in one hand, with neither played yet. Once trump '
+        'is open and your side has won a round after that, you can show them '
+        'on your turn. Shown by the bidding side, the bid drops by 4, but not below '
+        '16. Shown by the other side, it goes up by 4, but not above 28. If '
+        'you forget, the pair is shown when you play one of the two.',
   ),
   (
     'Scoring',
@@ -324,9 +330,19 @@ const _rules = [
     'House rules',
     'Tables differ, so you can switch off the 7th card, single hands, the '
         'pair or doubling, and make the dealer bid 16 when everyone passes. '
-        'You can also add the last round point, let bids of 21 or more count '
-        'double, or double the loss for taking less than half the bid. '
+        'Choose whether points are checked after four cards, after eight, or '
+        'not at all. You can also add the last round point, let bids of 21 or '
+        'more count double, double the loss for taking less than half the '
+        'bid, or keep the bidder from leading trump before it is open. '
         'Choose them when you start a new match.',
+  ),
+  (
+    'Playing with friends',
+    'Up to four of you, each on your own Android phone in the same room, '
+        'linked by Bluetooth. One phone hosts, and the host chooses the rules '
+        'and the seats. The computer plays the empty seats, and fills in for '
+        'anyone who leaves or loses the connection until they are back. '
+        "Nobody's phone is ever sent another player's cards.",
   ),
   (
     'Fair cards',

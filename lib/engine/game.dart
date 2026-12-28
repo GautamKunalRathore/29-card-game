@@ -19,13 +19,27 @@ enum Phase {
   matchOver,
 }
 
+/// Why a hand is not played, or does not count.
 enum VoidReason {
-  allPassed('Everyone passed'),
-  fourJacks('One player was dealt all four Jacks'),
-  noTrumps('The defenders hold no trumps'),
-  neverOpened('Nobody opened trump');
+  allPassed,
+  fourJacks,
+  noTrumps,
+  neverOpened,
 
-  const VoidReason(this.label);
+  /// Someone was dealt no J, 9, A or 10 at all.
+  noPoints,
+
+  /// The seventh card became trump, but the bidder has no point card in it.
+  noTrumpPoint,
+}
+
+/// When a hand without a single point is thrown in.
+enum MinPoints {
+  off('Off'),
+  firstFour('First 4 cards'),
+  allEight('All 8 cards');
+
+  const MinPoints(this.label);
   final String label;
 }
 
@@ -54,6 +68,8 @@ class Rules {
     this.single = true,
     this.highBids = false,
     this.halfPenalty = false,
+    this.minPoints = MinPoints.firstFour,
+    this.trumpWaits = false,
   });
 
   /// King and Queen of trump move the target by four.
@@ -78,6 +94,15 @@ class Rules {
   /// Taking less than half the bid doubles the loss.
   final bool halfPenalty;
 
+  /// Every player needs at least one point, and a bidder who left trump to
+  /// their seventh card needs one in that suit. Otherwise the cards are
+  /// shuffled again.
+  final MinPoints minPoints;
+
+  /// The bidder may not lead trump before it is open, unless they hold
+  /// nothing else.
+  final bool trumpWaits;
+
   static const highBid = 21;
 
   Rules copyWith({
@@ -89,6 +114,8 @@ class Rules {
     bool? single,
     bool? highBids,
     bool? halfPenalty,
+    MinPoints? minPoints,
+    bool? trumpWaits,
   }) => Rules(
     pair: pair ?? this.pair,
     doubling: doubling ?? this.doubling,
@@ -98,9 +125,11 @@ class Rules {
     single: single ?? this.single,
     highBids: highBids ?? this.highBids,
     halfPenalty: halfPenalty ?? this.halfPenalty,
+    minPoints: minPoints ?? this.minPoints,
+    trumpWaits: trumpWaits ?? this.trumpWaits,
   );
 
-  List<bool> toJson() => [
+  List<Object> toJson() => [
     pair,
     doubling,
     dealerMustBid,
@@ -109,10 +138,13 @@ class Rules {
     single,
     highBids,
     halfPenalty,
+    minPoints.index,
+    trumpWaits,
   ];
 
   static Rules fromJson(List<dynamic> j) {
-    // Matches saved before version 1.3 have only the first four.
+    // Matches saved before version 1.3 have only the first four, those of
+    // version 1.3 the first eight.
     bool at(int i, {bool fallback = false}) =>
         i < j.length ? j[i] as bool : fallback;
     return Rules(
@@ -124,6 +156,10 @@ class Rules {
       single: at(5, fallback: true),
       highBids: at(6),
       halfPenalty: at(7),
+      minPoints: j.length > 8
+          ? MinPoints.values[j[8] as int]
+          : MinPoints.firstFour,
+      trumpWaits: at(9),
     );
   }
 }
@@ -207,6 +243,9 @@ class Game {
   int handNo = 1;
   Phase phase = Phase.bidding;
   VoidReason? voidReason;
+
+  /// Whose cards are the reason, or -1.
+  int voidSeat = -1;
   List<HandResult> history = [];
 
   List<List<PlayingCard>> hands = [[], [], [], []];
@@ -275,6 +314,7 @@ class Game {
     voidReason = null;
     bid = 0;
     holder = challenger = bidder = pairSeat = soloist = lastWinner = -1;
+    voidSeat = -1;
     calls = [0, 0, 0, 0];
     goal = 0;
     trump = indicator = shownIndicator = null;
@@ -288,17 +328,33 @@ class Game {
     voids = [0, 0, 0, 0];
     actor = nextSeat(dealer);
     _entered = 1;
+    if (rules.minPoints == MinPoints.firstFour) _checkPoints();
   }
+
+  /// Whether the cards were thrown in before anyone could bid.
+  bool get misdeal => voidReason == VoidReason.noPoints && stock.isNotEmpty;
 
   void nextHand() {
     _require(phase == Phase.handOver || phase == Phase.voided, 'Hand not over');
     if (phase == Phase.handOver) handNo++;
-    dealer = nextSeat(dealer);
+    // After a misdeal the same player shuffles and deals again.
+    if (!misdeal) dealer = nextSeat(dealer);
     _deal();
   }
 
-  void _void(VoidReason reason) {
+  /// Throws the cards in if somebody has none worth a point.
+  void _checkPoints() {
+    for (var i = 1; i <= 4; i++) {
+      final seat = (dealer + i) % 4;
+      if (owned(seat).every((c) => c.points == 0)) {
+        return _void(VoidReason.noPoints, seat);
+      }
+    }
+  }
+
+  void _void(VoidReason reason, [int seat = -1]) {
     voidReason = reason;
+    voidSeat = seat;
     phase = Phase.voided;
     actor = -1;
   }
@@ -434,12 +490,19 @@ class Game {
     stock = [];
     for (var s = 0; s < 4; s++) {
       if (owned(s).where((c) => c.strength == PlayingCard.jack).length == 4) {
-        return _void(VoidReason.fourJacks);
+        return _void(VoidReason.fourJacks, s);
       }
     }
     final defenders = [...hands[nextSeat(bidder)], ...hands[(bidder + 3) % 4]];
     if (!defenders.any((c) => c.suit == trump)) {
       return _void(VoidReason.noTrumps);
+    }
+    if (rules.minPoints != MinPoints.off) {
+      _checkPoints();
+      if (phase == Phase.voided) return;
+      if (seventh && !hasTrumpPoint) {
+        return _void(VoidReason.noTrumpPoint, bidder);
+      }
     }
     leader = nextSeat(dealer);
     if (rules.single) {
@@ -451,6 +514,15 @@ class Game {
       actor = leader;
     }
   }
+
+  /// Whether the bidder owns a point card of the trump suit.
+  bool get hasTrumpPoint =>
+      owned(bidder).any((c) => c.suit == trump && c.points > 0);
+
+  /// Whether a trump suit has been settled in this hand. Everybody knows that
+  /// much, even while the suit itself is a secret.
+  bool get trumpChosen =>
+      bidder >= 0 && soloist < 0 && phase.index > Phase.chooseTrump.index;
 
   // ------------------------------------------------------------ single hand
 
@@ -468,6 +540,12 @@ class Game {
     }
     return false;
   }
+
+  /// Whether to ask [seat] about playing single. Without a Jack nobody can win
+  /// every trick, so then the question is left out.
+  bool worthSingle(int seat) =>
+      hasWeakCard(seat) &&
+      owned(seat).any((c) => c.strength == PlayingCard.jack);
 
   /// How many cards of [seat] win for certain when led from the top.
   int sureTricks(int seat) {
@@ -579,12 +657,30 @@ class Game {
           if (c.suit == trump) c,
       ];
     }
+    if (leadingSecretTrump) {
+      return [
+        for (final c in hand)
+          if (c.suit != trump) c,
+      ];
+    }
     return List.of(hand);
   }
+
+  /// Whether [Rules.trumpWaits] keeps the bidder from leading trump now.
+  bool get leadingSecretTrump =>
+      rules.trumpWaits &&
+      actor == bidder &&
+      soloist < 0 &&
+      trick.isEmpty &&
+      !trumpOpen &&
+      _has(actor, trump!) &&
+      hands[actor].any((c) => c.suit != trump);
 
   void play(PlayingCard card) {
     _require(legalCards.contains(card), 'Illegal card');
     if (phase == Phase.single) answerSingle(false);
+    // A pair is worth showing in any case, so forgetting it costs nothing.
+    if (isPairCard(card) && canShowPair) showPair();
     final led = ledSuit;
     if (led != null && card.suit != led) voids[actor] |= 1 << led.index;
     if (mustTrump && card.suit != trump) voids[actor] |= 1 << trump!.index;
@@ -629,26 +725,43 @@ class Game {
       return;
     }
     if (tricksDone == 8 && rules.lastTrickPoint) points[teamOf(winner)]++;
-    if (rules.pair && trumpOpen && pairSeat < 0) _checkPair(teamOf(winner));
     if (tricksDone == 8) _finishHand();
   }
 
-  /// King and Queen of trump still in one hand count once that side wins a
-  /// trick with trump open. It always helps, so it is declared automatically.
-  void _checkPair(int team) {
-    for (final seat in [team, team + 2]) {
-      final hand = hands[seat];
-      if (!hand.contains(PlayingCard.of(trump!, PlayingCard.king)) ||
-          !hand.contains(PlayingCard.of(trump!, PlayingCard.queen))) {
-        continue;
-      }
-      final changed = team == teamOf(bidder)
-          ? max(minBid, goal - pairShift)
-          : min(maxBid, goal + pairShift);
-      if (changed == goal) return;
-      goal = changed;
-      pairSeat = seat;
-    }
+  // ------------------------------------------------------------------- pair
+
+  /// Whether [card] is the King or Queen of trump.
+  bool isPairCard(PlayingCard card) =>
+      card.suit == trump &&
+      (card.strength == PlayingCard.king || card.strength == PlayingCard.queen);
+
+  /// Whether [seat] still holds both King and Queen of trump.
+  bool holdsPair(int seat) => hands[seat].where(isPairCard).length == 2;
+
+  /// What the bidders would need if [team] showed the pair now.
+  int goalWithPair(int team) => team == teamOf(bidder)
+      ? max(minBid, goal - pairShift)
+      : min(maxBid, goal + pairShift);
+
+  /// Whether the player to act may put King and Queen of trump on the table.
+  /// Trump must be open, their side must have won a round since, and it must
+  /// still change what the bidders need.
+  bool get canShowPair =>
+      phase == Phase.playing &&
+      rules.pair &&
+      soloist < 0 &&
+      trumpOpen &&
+      pairSeat < 0 &&
+      holdsPair(actor) &&
+      goalWithPair(teamOf(actor)) != goal &&
+      tricks.any(
+        (t) => t.last.trumpActive && teamOf(winning(t).seat) == teamOf(actor),
+      );
+
+  void showPair() {
+    _require(canShowPair, 'There is no pair to show');
+    goal = goalWithPair(teamOf(actor));
+    pairSeat = actor;
   }
 
   void _finishHand() {
@@ -703,6 +816,7 @@ class Game {
     ..handNo = handNo
     ..phase = phase
     ..voidReason = voidReason
+    ..voidSeat = voidSeat
     ..hands = [for (final h in hands) List.of(h)]
     ..stock = List.of(stock)
     ..actor = actor
@@ -732,6 +846,65 @@ class Game {
     ..playedMask = playedMask
     ..voids = List.of(voids);
 
+  /// The match as [seat] may see it, turned round so that this player is
+  /// seat 0. Cards and trumps they cannot know are blanked out, so nothing
+  /// secret is in it.
+  Game view(int seat) {
+    int turn(int s) => s < 0 ? s : (s - seat) & 3;
+    List<T> bySeat<T>(List<T> l) => [
+      for (var i = 0; i < 4; i++) l[(seat + i) % 4],
+    ];
+    List<T> byTeam<T>(List<T> l) => [l[teamOf(seat)], l[1 - teamOf(seat)]];
+    List<Play> plays(List<Play> l) => [
+      for (final p in l) Play(turn(p.seat), p.card, p.trumpActive),
+    ];
+    List<PlayingCard> cover(List<PlayingCard> l) =>
+        List.filled(l.length, PlayingCard.hidden, growable: true);
+
+    final over = actor < 0;
+    final knowsTrump = over || trumpOpen || seat == bidder;
+    return copy(Random())
+      ..dealer = turn(dealer)
+      ..actor = turn(actor)
+      ..holder = turn(holder)
+      ..challenger = turn(challenger)
+      ..bidder = turn(bidder)
+      ..pairSeat = turn(pairSeat)
+      ..soloist = turn(soloist)
+      ..leader = turn(leader)
+      ..lastWinner = turn(lastWinner)
+      ..voidSeat = turn(voidSeat)
+      ..scores = byTeam(scores)
+      ..points = byTeam(points)
+      ..calls = bySeat(calls)
+      ..voids = bySeat(voids)
+      ..hands = bySeat([
+        for (var s = 0; s < 4; s++)
+          s == seat || over ? List.of(hands[s]) : cover(hands[s]),
+      ])
+      ..stock = cover(stock)
+      ..trump = knowsTrump ? trump : null
+      ..indicator = indicator == null || knowsTrump
+          ? indicator
+          : PlayingCard.hidden
+      ..trick = plays(trick)
+      ..lastTrick = plays(lastTrick)
+      ..tricks = [for (final t in tricks) plays(t)]
+      ..history = [
+        for (final h in history)
+          HandResult(
+            hand: h.hand,
+            bidder: turn(h.bidder),
+            bid: h.bid,
+            goal: h.goal,
+            points: h.points,
+            delta: h.delta,
+            scores: byTeam(h.scores),
+            single: h.single,
+          ),
+      ];
+  }
+
   Map<String, dynamic> toJson() => {
     'v': 1,
     'target': target,
@@ -741,6 +914,7 @@ class Game {
     'handNo': handNo,
     'phase': phase.name,
     'voidReason': voidReason?.name,
+    'voidSeat': voidSeat,
     'history': [for (final h in history) h.toJson()],
     'hands': [
       for (final h in hands) [for (final c in h) c.id],
@@ -803,6 +977,7 @@ class Game {
           ..voidReason = j['voidReason'] == null
               ? null
               : VoidReason.values.byName(j['voidReason'] as String)
+          ..voidSeat = j['voidSeat'] as int? ?? -1
           ..history = [
             for (final h in j['history'] as List)
               HandResult.fromJson(h as List),

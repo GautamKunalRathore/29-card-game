@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'cards.dart';
 import 'game.dart';
+import 'move.dart';
 
 enum Difficulty {
   easy('Easy', 'Relaxed opponents who miss chances'),
@@ -53,26 +54,32 @@ class Ai {
   };
 
   /// Performs one action for whoever must act in [g].
-  void act(Game g) {
+  void act(Game g) => decide(g).apply(g);
+
+  /// What whoever must act in [g] should do. Leaves [g] alone, and works just
+  /// as well on a [Game.view], where everything secret is blanked out.
+  Move decide(Game g) {
     switch (g.phase) {
       case Phase.bidding:
-        _bid(g);
+        return _bid(g);
       case Phase.chooseTrump:
         final suit = _bestTrump(g, g.actor).$1;
-        suit == null ? g.chooseSeventh() : g.chooseTrump(suit);
+        return suit == null ? const Move.seventh() : Move.trump(suit);
       case Phase.doubling:
-        g.answerDouble(
-          level != Difficulty.easy && _makeChance(g) < style._doubleBelow,
+        return Move.double_(
+          yes: level != Difficulty.easy && _makeChance(g) < style._doubleBelow,
         );
       case Phase.redoubling:
-        g.answerRedouble(
-          level != Difficulty.easy && _makeChance(g) > style._redoubleAbove,
+        return Move.redouble(
+          yes:
+              level != Difficulty.easy && _makeChance(g) > style._redoubleAbove,
         );
       case Phase.single:
-        g.answerSingle(_wouldPlaySingle(g));
+        return Move.single(yes: _wouldPlaySingle(g));
       case Phase.playing:
-        final move = _choosePlay(g);
-        move == null ? g.revealTrump() : g.play(move);
+        if (g.canShowPair) return const Move.pair();
+        final card = _choosePlay(g);
+        return card == null ? const Move.open() : Move.play(card);
       case Phase.voided || Phase.handOver || Phase.matchOver:
         throw StateError('Nobody to act');
     }
@@ -80,23 +87,24 @@ class Ai {
 
   // ---------------------------------------------------------------- bidding
 
-  void _bid(Game g) {
+  Move _bid(Game g) {
     final me = g.actor;
     final limit = _bestTrump(g, me).$2;
     if (g.canMatch) {
       final againstPartner = teamOf(g.challenger) == teamOf(me);
-      !againstPartner && limit >= g.bid ? g.matchBid() : g.pass();
-      return;
+      return !againstPartner && limit >= g.bid
+          ? const Move.match()
+          : const Move.pass();
     }
     final low = g.lowestBid;
-    if (low == null) return g.pass();
+    if (low == null) return const Move.pass();
     final partnerHolds = g.holder >= 0 && teamOf(g.holder) == teamOf(me);
     // The dealer stretches a little rather than have the hand redealt.
     final rescue = g.holder < 0 && me == g.dealer;
     final need = partnerHolds
         ? low + style._overPartner
         : (rescue ? low - 2 : low);
-    limit >= need ? g.placeBid(low) : g.pass();
+    return limit >= need ? Move.bid(low) : const Move.pass();
   }
 
   /// Best trump for [me] and the highest bid it is worth. Null stands for
@@ -115,21 +123,22 @@ class Ai {
           ..bid = max(g.bid, Game.minBid)
           ..goal = max(g.bid, Game.minBid),
     ];
-    var best = choices.first, bestTotal = -1, limit = 0;
+    var best = choices.first, bestMean = -1.0, limit = 0;
     for (final suit in choices) {
       final results = <int>[];
       for (final deal in deals) {
         final sim = deal.copy(_random)..trump = suit;
-        if (suit == null) _hideSeventh(sim);
+        if (suit == null && !_hideSeventh(sim)) continue;
         _rollout(sim);
         results.add(sim.points[teamOf(me)]);
       }
-      final total = results.reduce((a, b) => a + b);
-      if (total > bestTotal) {
+      if (results.isEmpty) continue;
+      final mean = results.reduce((a, b) => a + b) / results.length;
+      if (mean > bestMean) {
         results.sort();
-        bestTotal = total;
+        bestMean = mean;
         best = suit;
-        limit = results[(samples * style._quantile).floor()];
+        limit = results[(results.length * style._quantile).floor()];
       }
     }
     if (level == Difficulty.easy) limit += _random.nextInt(4) - 2;
@@ -142,7 +151,7 @@ class Ai {
     var made = 0, counted = 0;
     for (var i = 0; i < samples; i++) {
       final sim = _fullDeal(g, me);
-      if (sim.seventh) _hideSeventh(sim);
+      if (sim.seventh && !_hideSeventh(sim)) continue;
       _rollout(sim);
       if (sim.phase == Phase.voided) continue;
       counted++;
@@ -178,12 +187,14 @@ class Ai {
       ..actor = nextSeat(g.dealer);
   }
 
-  /// Lays the bidder's seventh card face down after a [_fullDeal].
-  void _hideSeventh(Game sim) {
+  /// Lays the bidder's seventh card face down after a [_fullDeal]. False if
+  /// these cards would be thrown in, so that they say nothing about the hand.
+  bool _hideSeventh(Game sim) {
     final card = sim.hands[sim.bidder].removeAt(6);
     sim
       ..indicator = card
       ..trump = card.suit;
+    return sim.rules.minPoints == MinPoints.off || sim.hasTrumpPoint;
   }
 
   /// The suit the bidder probably picked, given the cards [sim] gives them
@@ -205,7 +216,7 @@ class Ai {
   /// A copy of [g] in which every card [me] cannot see is dealt at random.
   Game imagine(Game g, int me) {
     final sim = g.copy(_random);
-    final trumpHidden = g.trump != null && !g.trumpOpen && me != g.bidder;
+    final trumpHidden = g.trumpChosen && !g.trumpOpen && me != g.bidder;
     var known = g.playedMask;
     for (final c in g.owned(me)) {
       known |= c.bit;

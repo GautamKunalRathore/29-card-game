@@ -1,6 +1,5 @@
 // Renders the launcher icon, feature graphic and store screenshots from the
 // real app widgets. Run: flutter test --update-goldens tool/store_art_test.dart
-import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,15 +7,17 @@ import 'package:twentynine/controller.dart';
 import 'package:twentynine/engine/ai.dart';
 import 'package:twentynine/engine/cards.dart';
 import 'package:twentynine/engine/game.dart';
+import 'package:twentynine/friends/guest.dart';
 import 'package:twentynine/store.dart';
 import 'package:twentynine/ui/card_back.dart';
 import 'package:twentynine/ui/card_view.dart';
+import 'package:twentynine/ui/friends_screen.dart';
 import 'package:twentynine/ui/home_screen.dart';
-import 'package:twentynine/ui/learn_screen.dart';
 import 'package:twentynine/ui/style_screen.dart';
 import 'package:twentynine/ui/table_screen.dart';
 import 'package:twentynine/ui/theme.dart';
 
+import '../test/fake_wireless.dart';
 import '../test/support.dart';
 
 Future<void> shoot(WidgetTester tester, String name) async {
@@ -44,19 +45,6 @@ Future<void> shoot(WidgetTester tester, String name) async {
     matchesGoldenFile('../store/$name.png'),
   );
   debugDisableShadows = true;
-}
-
-/// Plays on until [stop] is true for a match started from [seed].
-Game reach(bool Function(Game) stop) {
-  for (var seed = 1; ; seed++) {
-    final r = Random(seed);
-    final ai = Ai(Difficulty.medium, r);
-    final g = Game(random: r);
-    while (g.phase != Phase.matchOver) {
-      if (stop(g)) return g;
-      g.actor < 0 ? g.nextHand() : ai.act(g);
-    }
-  }
 }
 
 class _IconArt extends StatelessWidget {
@@ -181,6 +169,7 @@ void main() {
     Widget Function(Store) build, {
     Map<String, Object> settings = const {},
     bool upright = false,
+    Future<void> Function(WidgetTester)? then,
   }) {
     testWidgets(name, (tester) async {
       const long = 1920 / 2.4, short = 1080 / 2.4;
@@ -193,14 +182,19 @@ void main() {
       await tester.pumpWidget(app(store, home: build(store)));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
+      await then?.call(tester);
       await shoot(tester, name);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 5));
     });
   }
 
-  Widget table(Store store, bool Function(Game) stop) =>
-      TableScreen(game: reach(stop), store: store, think: thinkInline);
+  Widget table(Store store, bool Function(Game) stop, {int from = 1}) =>
+      TableScreen(
+        game: reach(stop, level: Difficulty.medium, from: from),
+        store: store,
+        think: thinkInline,
+      );
   Map<String, Object> look(LookPreset p) => {
     'theme': p.table.name,
     'cards': p.cards.name,
@@ -218,12 +212,17 @@ void main() {
 
   screen('1_play', (s) => table(s, (g) => midTrick(g) && g.bidder == 2));
   screen(
-    '2_palace',
+    '2_pair',
     (s) => table(
       s,
-      (g) => scored(g) && g.actor == 0 && g.canReveal && g.tricksDone > 1,
+      (g) => g.actor == 0 && g.canShowPair && g.bidder == 0 && g.bid > 17,
+      from: 21,
     ),
     settings: look(LookPreset.palace),
+    then: (tester) async {
+      await tester.tap(find.text('Show pair'));
+      await tester.pump(const Duration(milliseconds: 400));
+    },
   );
   screen(
     '3_midnight',
@@ -246,7 +245,34 @@ void main() {
     settings: look(LookPreset.club),
     upright: true,
   );
-  screen('7_learn', (_) => const LearnScreen(), upright: true);
+  final room = FakeRoom();
+  screen(
+    '7_friends',
+    (s) => HostScreen(store: s, radio: room.phone("Gita's phone")),
+    settings: {'playerName': 'Gita'},
+    upright: true,
+    then: (tester) async {
+      final guests = [
+        for (final name in ['Ravi', 'Asha'])
+          GuestTable(
+            room.phone(name),
+            await testStore({
+              'playerName': name,
+              'playerId': name.padRight(32, '0'),
+            }),
+            address: "Gita's phone",
+            phone: "Gita's phone",
+          ),
+      ];
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      addTearDown(() {
+        for (final g in guests) {
+          g.dispose();
+        }
+      });
+    },
+  );
   screen(
     '8_home',
     (s) => HomeScreen(store: s, think: thinkInline),

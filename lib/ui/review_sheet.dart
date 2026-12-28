@@ -8,8 +8,9 @@ import 'theme.dart';
 
 /// Every finished round of the hand, newest first while playing.
 class ReviewSheet extends StatelessWidget {
-  const ReviewSheet({super.key, required this.game});
+  const ReviewSheet({super.key, required this.game, required this.seats});
   final Game game;
+  final Seats seats;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +46,7 @@ class ReviewSheet extends StatelessWidget {
             ),
             for (var seat = 0; seat < 4; seat++) ...[
               const SizedBox(height: 12),
-              Text(seatName(seat), style: TextStyle(color: look.soft)),
+              Text(seats.name(seat), style: TextStyle(color: look.soft)),
               const SizedBox(height: 4),
               Wrap(
                 spacing: 4,
@@ -86,7 +87,7 @@ class ReviewSheet extends StatelessWidget {
                       : null,
                 ),
                 const SizedBox(height: 4),
-                FittedBox(child: Text(seatName(p.seat))),
+                FittedBox(child: Text(seats.name(p.seat))),
               ],
             ),
           ),

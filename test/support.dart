@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,11 +7,33 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twentynine/audio.dart';
 import 'package:twentynine/controller.dart';
+import 'package:twentynine/engine/ai.dart';
 import 'package:twentynine/engine/cards.dart';
+import 'package:twentynine/engine/game.dart';
 import 'package:twentynine/store.dart';
-import 'package:twentynine/ui/card_view.dart';
+import 'package:twentynine/ui/hand.dart';
 import 'package:twentynine/ui/home_screen.dart';
 import 'package:twentynine/ui/theme.dart';
+
+/// Plays on until [stop] is true for a match started from the seed [from], or
+/// the next seed in which that ever happens.
+Game reach(
+  bool Function(Game) stop, {
+  Difficulty level = Difficulty.easy,
+  Rules rules = const Rules(),
+  int from = 1,
+}) {
+  for (var seed = from; ; seed++) {
+    final r = Random(seed);
+    final ai = Ai(level, r);
+    final g = Game(random: r, rules: rules);
+    while (true) {
+      if (stop(g)) return g;
+      if (g.phase == Phase.matchOver) break;
+      g.actor < 0 ? g.nextHand() : ai.act(g);
+    }
+  }
+}
 
 Future<void> loadFonts() async {
   final manifest =
@@ -74,7 +97,13 @@ Future<void> playUntil(
     if (find.textContaining(until).evaluate().isNotEmpty) return;
     if (orStopAt != null && find.text(orStopAt).evaluate().isNotEmpty) return;
     Finder? target;
-    for (final label in ['Next hand', 'Deal again', 'No', 'Open trump']) {
+    for (final label in [
+      'Next hand',
+      'Deal again',
+      'No',
+      'Open trump',
+      'Show pair',
+    ]) {
       final f = find.text(label);
       if (f.evaluate().isNotEmpty) target = f;
     }
@@ -95,8 +124,11 @@ Future<void> playUntil(
           .isNotEmpty) {
         target = find.widgetWithText(OutlinedButton, 'Pass');
       } else {
-        final cards = find.byWidgetPredicate(
-          (w) => w is GestureDetector && w.onTap != null && w.child is CardView,
+        final cards = find.descendant(
+          of: find.byType(Hand),
+          matching: find.byWidgetPredicate(
+            (w) => w is GestureDetector && w.onTap != null,
+          ),
         );
         if (cards.evaluate().isNotEmpty) {
           // The next card may cover all but its left edge.

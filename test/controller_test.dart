@@ -6,6 +6,7 @@ import 'package:twentynine/audio.dart';
 import 'package:twentynine/controller.dart';
 import 'package:twentynine/engine/cards.dart';
 import 'package:twentynine/engine/game.dart';
+import 'package:twentynine/engine/move.dart';
 import 'package:twentynine/store.dart';
 import 'package:twentynine/ui/card_view.dart';
 import 'package:twentynine/ui/table_screen.dart';
@@ -64,7 +65,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     expect(c.game.canReveal, isTrue);
     expect(c.yourTurn, isTrue);
-    c.act((g) => g.revealTrump());
+    c.act(const Move.open());
     await tester.pump(const Duration(seconds: 1));
     expect(c.game.hands[0], isEmpty, reason: 'nothing left to decide');
     await tester.pump(const Duration(seconds: 1));
@@ -101,7 +102,7 @@ void main() {
     expect(c.yourTurn, isFalse);
     await tester.pump(const Duration(seconds: 1));
     expect(c.yourTurn, isTrue);
-    c.act((g) => g.placeBid(16));
+    c.act(const Move.bid(16));
     expect(c.game.bid, 16);
     c.dispose();
     await tester.pump(const Duration(seconds: 5));

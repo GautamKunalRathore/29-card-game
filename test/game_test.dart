@@ -9,7 +9,8 @@ List<PlayingCard> cards(String s) =>
     s.split(' ').map(PlayingCard.parse).toList();
 PlayingCard c(String s) => PlayingCard.parse(s);
 
-Game fresh() => Game(dealer: 3, random: Random(1)); // seat 0 speaks first
+/// Seat 0 speaks first.
+Game fresh() => Game(dealer: 3, random: Random(1));
 
 /// Skips the auction: [bidder] bid 18 and hides either their seventh card
 /// [indicator] or only the name of the suit [trump].
@@ -424,18 +425,231 @@ void main() {
         ..play(c('7H'));
     }
 
+    int shown(int bidder, int goal) => (run(bidder, goal)..showPair()).goal;
+
     test('bidding side needs four fewer, never under 16', () {
-      expect(run(0, 20).goal, 16);
-      expect(run(2, 18).goal, 16);
-      expect(run(0, 16).pairSeat, -1);
-      expect(run(0, 22).pairSeat, 0);
+      expect(shown(0, 21), 17);
+      expect(shown(0, 20), 16);
+      expect(shown(2, 18), 16);
+      expect(run(0, 16).canShowPair, isFalse, reason: 'it changes nothing');
+      expect((run(0, 22)..showPair()).pairSeat, 0);
     });
     test('defending side adds four, never over 28', () {
-      expect(run(1, 18).goal, 22);
-      expect(run(3, 26).goal, 28);
+      expect(shown(1, 18), 22);
+      expect(shown(3, 26), 28);
+    });
+    test('is only shown when its holder decides, and only once', () {
+      final g = run(0, 20);
+      expect((g.goal, g.pairSeat, g.canShowPair), (20, -1, true));
+      g.showPair();
+      expect((g.goal, g.canShowPair, g.actor), (16, false, 0));
+      expect(g.showPair, throwsA(isA<IllegalMove>()));
     });
     test('needs both cards in the same hand', () {
-      expect(run(0, 20, mine: '9S KS QH').goal, 20);
+      expect(run(0, 20, mine: '9S KS QH').canShowPair, isFalse);
+    });
+    test('needs a round won by that side since trump was opened', () {
+      // Left opens trump in the first round and Partner has already won it
+      // with the Jack, so the round counts. Before that, nothing does.
+      final g = table(
+        ['8H KS QS', '7H 7C 7D', 'JH 8C 8D', '9C 10C AC'],
+        trump: Suit.spades,
+        goal: 20,
+      );
+      expect(g.canShowPair, isFalse);
+      g
+        ..play(c('8H'))
+        ..play(c('7H'))
+        ..play(c('JH'))
+        ..revealTrump()
+        ..play(c('9C'));
+      expect((g.lastWinner, g.canShowPair), (2, false));
+      g
+        ..play(c('8C'))
+        ..play(c('10C'));
+      expect((g.actor, g.canShowPair), (0, true));
+
+      // The other side wins it: no pair for you.
+      final lost = table(
+        ['8H KS QS', '7H 7C 7D', '9H 8C 8D', 'JH 10C AC'],
+        trump: Suit.spades,
+        goal: 20,
+      )..trumpOpen = true;
+      lost
+        ..play(c('8H'))
+        ..play(c('7H'))
+        ..play(c('9H'))
+        ..play(c('JH'))
+        ..play(c('10C'));
+      expect((lost.actor, lost.canShowPair), (0, false));
+    });
+    test('is shown by itself when one of the two is played', () {
+      final g = run(0, 20)..play(c('KS'));
+      expect((g.goal, g.pairSeat), (16, 0));
+      expect((run(0, 20, mine: '9S KS QS 7D')..play(c('7D'))).goal, 20);
+    });
+    test('can be switched off', () {
+      final g = run(0, 20);
+      final off = Game.fromJson(
+        g.toJson()..['rules'] = const Rules(pair: false).toJson(),
+      );
+      expect((g.canShowPair, off.canShowPair), (true, false));
+    });
+  });
+
+  group('minimum points', () {
+    /// The first deal in which [wanted] is true.
+    Game deal(bool Function(Game) wanted, {Rules rules = const Rules()}) {
+      for (var seed = 0; ; seed++) {
+        final g = Game(dealer: 1, random: Random(seed), rules: rules);
+        if (wanted(g)) return g;
+      }
+    }
+
+    bool empty(List<PlayingCard> hand) => hand.every((x) => x.points == 0);
+    const eight = Rules(minPoints: MinPoints.allEight);
+    const off = Rules(minPoints: MinPoints.off);
+
+    test('four cards without a point are thrown in, same dealer again', () {
+      final g = deal((g) => g.hands.any(empty));
+      expect((g.phase, g.voidReason), (Phase.voided, VoidReason.noPoints));
+      expect(
+        (g.misdeal, g.actor, empty(g.hands[g.voidSeat])),
+        (true, -1, true),
+      );
+      g.nextHand();
+      expect((g.dealer, g.handNo, g.scores.join()), (1, 1, '00'));
+    });
+    test('nobody starts the bidding without a point', () {
+      for (var seed = 0; seed < 300; seed++) {
+        final g = Game(random: Random(seed));
+        while (g.misdeal) {
+          g.nextHand();
+        }
+        expect(g.phase, Phase.bidding);
+        expect(g.hands.any(empty), isFalse);
+      }
+    });
+
+    /// Seat 2 bids 16 and leaves trump to the seventh card, or not.
+    Game finish(Game g, {bool seventh = true}) {
+      g
+        ..placeBid(16)
+        ..pass()
+        ..pass()
+        ..pass();
+      seventh ? g.chooseSeventh() : g.chooseTrump(Suit.spades);
+      return g
+        ..answerDouble(false)
+        ..answerDouble(false);
+    }
+
+    /// Four cards with a point each, then [last] for the bidder and [other]
+    /// for the next player.
+    Game set(String last, String other, Rules rules) {
+      final hands = [
+        'JS 7S 8S 7H',
+        'JH 8H QH 7C',
+        'JC 8C QC 7D',
+        '9D 8D QD KD',
+      ];
+      final used = {
+        for (final h in hands) ...cards(h),
+        ...cards('$last $other'),
+      };
+      final rest = [
+        for (final x in PlayingCard.deck)
+          if (!used.contains(x)) x,
+      ];
+      return Game(dealer: 1, random: Random(1), rules: off)
+        ..hands = [
+          cards(hands[0]),
+          cards(hands[1]),
+          cards(hands[2]),
+          cards(hands[3]),
+        ]
+        ..stock = [
+          ...rest.sublist(0, 4),
+          ...rest.sublist(4, 8),
+          ...cards(last),
+          ...cards(other),
+        ];
+    }
+
+    test('the bidder needs a point of the suit their 7th card made trump', () {
+      Game with_(String last, Rules rules) {
+        final g = set(last, 'AD KC QS KH', rules);
+        return finish(Game.fromJson(g.toJson()..['rules'] = rules.toJson()));
+      }
+
+      // Seat 2 holds the Jack of clubs but no point in spades.
+      final none = with_('AH 10H KS 10D', eight);
+      expect((none.voidReason, none.voidSeat), (VoidReason.noTrumpPoint, 2));
+      none.nextHand();
+      expect(none.dealer, 2, reason: 'the bidding is over, so the deal passes');
+      // The seventh card counts itself, and so does any other of that suit.
+      expect(with_('AH 10H 9S 10D', eight).phase, Phase.single);
+      expect(with_('AH 10S KS 10D', eight).phase, Phase.single);
+      expect(with_('AH 10H 9C 10D', eight).phase, Phase.single);
+      expect(with_('AH 10H KS 10D', off).phase, Phase.single);
+    });
+    test('with all eight cards, one player may still have nothing', () {
+      final g = Game.fromJson(
+        set('AH 10H 9S 10D', 'AD KC QS KH', off).toJson()
+          ..['rules'] = eight.toJson(),
+      );
+      g.hands[3] = cards('7S 8D QD KD');
+      g.stock[15] = c('8S');
+      g.stock[12] = c('QS');
+      g.stock[14] = c('8C');
+      finish(g, seventh: false);
+      expect(
+        (g.voidReason, g.voidSeat, g.misdeal),
+        (VoidReason.noPoints, 3, false),
+      );
+    });
+    test('can be switched off', () {
+      final g = deal((g) => g.hands.any(empty), rules: off);
+      expect(g.phase, Phase.bidding);
+    });
+    test('a match from version 1.3 goes on, with the new rule', () {
+      final g = deal((g) => g.phase == Phase.bidding);
+      final old = g.toJson()
+        ..remove('voidSeat')
+        ..['rules'] = [true, true, false, false, true, true, false, false];
+      final back = Game.fromJson(old);
+      expect((back.rules.minPoints, back.voidSeat), (MinPoints.firstFour, -1));
+      expect(back.rules.trumpWaits, isFalse);
+    });
+  });
+
+  group('trump has to wait', () {
+    const rules = Rules(trumpWaits: true);
+    test('the bidder leads something else until trump is open', () {
+      final g = table(
+        ['7H 7S', '8H 9C', 'JS 8D', 'QH AC'],
+        trump: Suit.spades,
+        rules: rules,
+      );
+      expect(g.legalCards, [c('7H')]);
+      expect(g.leadingSecretTrump, isTrue);
+      g.trumpOpen = true;
+      expect(g.legalCards.length, 2);
+    });
+    test('unless they hold nothing else, and others may always', () {
+      final only = table(
+        ['8S 7S', '8H 9C', 'JS 8D', 'QH AC'],
+        trump: Suit.spades,
+        rules: rules,
+      );
+      expect(only.legalCards.length, 2);
+      final other = table(
+        ['7H 7S', '8H 9C', 'JS 8D', 'QH AC'],
+        trump: Suit.spades,
+        bidder: 1,
+        rules: rules,
+      );
+      expect(other.legalCards.length, 2);
     });
   });
 

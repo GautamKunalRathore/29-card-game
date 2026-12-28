@@ -28,6 +28,9 @@ extension type const PlayingCard(int id) {
   static const _points = [0, 0, 0, 0, 1, 1, 2, 3];
   static const queen = 2, king = 3, jack = 7;
 
+  /// Stands for a card that somebody may not see.
+  static const hidden = PlayingCard(-1);
+
   static List<PlayingCard> get deck => [
     for (var i = 0; i < 32; i++) PlayingCard(i),
   ];

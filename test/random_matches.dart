@@ -8,7 +8,7 @@ import 'package:twentynine/engine/game.dart';
 /// Plays random legal matches, checking invariants and save/load each step.
 void randomMatches(int shard) {
   test('random matches keep every invariant ($shard)', () {
-    var singles = 0;
+    var singles = 0, asked = 0, pairs = 0, misdeals = 0;
     for (var seed = shard; seed < 200; seed += 4) {
       final r = Random(seed);
       var g = Game(random: r);
@@ -38,10 +38,15 @@ void randomMatches(int shard) {
             g.answerSingle(g.hasWeakCard(g.actor) && r.nextInt(12) == 0);
           case Phase.playing:
             if (g.canReveal && r.nextBool()) g.revealTrump();
+            if (g.canShowPair && r.nextBool()) {
+              asked++;
+              g.showPair();
+            }
             final legal = g.legalCards;
             expect(legal, isNotEmpty);
             g.play(legal[r.nextInt(legal.length)]);
           case Phase.voided:
+            if (g.misdeal) misdeals++;
             g.nextHand();
           case Phase.handOver:
             if (g.soloist >= 0) {
@@ -53,6 +58,17 @@ void randomMatches(int shard) {
               expect(g.points[0] + g.points[1], 28);
               expect(g.playedMask, 0xFFFFFFFF);
               expect(g.trumpOpen, isTrue);
+              if (g.pairSeat < 0) {
+                expect(g.goal, g.bid);
+              } else {
+                pairs++;
+                expect(
+                  g.goal,
+                  teamOf(g.pairSeat) == teamOf(g.bidder)
+                      ? max(16, g.bid - 4)
+                      : min(28, g.bid + 4),
+                );
+              }
             }
             g.nextHand();
           case Phase.matchOver:
@@ -75,5 +91,8 @@ void randomMatches(int shard) {
       expect(g.winner, isNotNull);
     }
     expect(singles, greaterThan(20));
+    expect(asked, greaterThan(0));
+    expect(pairs, greaterThan(3));
+    expect(misdeals, greaterThan(20));
   });
 }
