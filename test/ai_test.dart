@@ -38,7 +38,10 @@ void main() {
         Game(
             dealer: 3,
             random: Random(1),
-            rules: const Rules(minPoints: MinPoints.off),
+            rules: const Rules(
+              minPoints: MinPoints.off,
+              seventhPoint: SeventhPoint.off,
+            ),
           )
           ..placeBid(16)
           ..pass()

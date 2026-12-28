@@ -20,29 +20,62 @@ The Indian card game 29 for Android. Offline, free, no ads, no tracking. Play wi
 - The score is kept on cards, as at a real table: red hearts for points won, black spades for points lost
 - See who took every round and what it was worth
 - Close a round as soon as its result is certain, instead of playing the last cards
-- House rules: cards without points, 7th card trump, single hand, pair, doubling, dealer must bid, last round point, high bids count double, all 8 rounds, heavy loss, no leading trump before it is open
+- House rules for the way your region plays, under Settings: start from Bangladesh, West Bengal, Uttar Pradesh or the rule book, then change any of 22 rules
 
 ## Rules used
 
-Regional rules differ. These are the defaults; eleven points can be changed under House rules:
+Regional rules differ. These are the defaults, and [the table below](#house-rules) lists what can be changed under Settings, House rules:
 
 - 32 cards ranked J 9 A 10 K Q 8 7, worth 28 points. The last round gives 1 more, so there are 29.
-- If any of the four players has no J, 9, A or 10 among their eight cards, the hand is dealt again. The house rule can look at the first four cards instead, before the bidding, or be switched off.
-- Bids from 16 to 29 on the first four cards. The holder can match a raise. If all pass, the hand is redealt.
-- The bidder picks a trump suit in secret and keeps all eight cards. Or they let their 7th card decide: it lies face down after the second deal and returns to their hand when trump is opened. If the bidder then holds no J, 9, A or 10 of trump, counting the 7th card itself, the hand is dealt again.
+- If any of the four players has no J, 9, A or 10 among their eight cards, the cards are thrown in.
+- Bids from 16 to 29 on the first four cards. The holder can match a raise. If all pass, the cards are thrown in.
+- The bidder picks a trump suit in secret and keeps all eight cards. Or they let their 7th card decide: it lies face down after the second deal and returns to their hand when trump is opened. If the bidder then holds no J, 9, A or 10 of trump, counting the 7th card itself, the cards are thrown in.
 - A player who can't follow suit may open trump, and must then play a trump if able. If nobody opens it in eight rounds, the hand is cancelled.
 - Double (2 points) and redouble (4 points) before the second deal.
 - Single hand: before the first lead, anyone with at least one card that could lose may play alone, without trump or doubling. Their partner sits out and they lead. All eight rounds win 3 points, the first lost round costs 3.
 - Pair: a player who holds King and Queen of trump may show them on their turn, once trump is open and their team has won a round since. That lowers the bid by 4 for the bidders (never below 16) or raises it by 4 against them (never above 29).
-- Redeal if one player holds four Jacks or the defenders have no trumps.
-- Only the bidding team, or the single player's, scores. Bidders who take all eight rounds win double (2, or 4 if it was doubled), and bidders who take less than half of their bid lose double. The match ends at +6 or −6 (or ±3).
+- The cards are also thrown in if one player holds four Jacks or the defenders have no trumps.
+- The deal always passes to the next player, also after cards were thrown in. Nobody deals twice in a row.
+- Only the bidding team, or the single player's, scores. Bidders who take all eight rounds win double (2, or 4 if it was doubled), and bidders who take less than half of their original bid lose double, whatever a pair did to it. The match ends at +6 or −6 (or ±3).
 - Closing the round: once trump is open and nothing a player cannot see could change the result, they may end the hand on their turn. That is when the bid is made, when it can no longer be made, or when they lead and win every round from there. If a double win or loss is still possible, only the side that would gain from it may close, and gives it up. Computer players never close.
+
+## House rules
+
+A match keeps the rules it began with. At a table with friends the host's rules count, and everybody sees them before the cards are dealt.
+
+| Rule | Usual | Or |
+| --- | --- | --- |
+| Last round | 1 point, 29 in all | Nothing, 28 in all |
+| Less than half the bid | Costs more | Costs the same |
+| All 8 rounds | Win more | Win the same |
+| "More" means | Double | 1 point more |
+| Half is measured on | The original bid | The bid after a pair |
+| Points are checked in | All 8 cards | The first 4 cards, or not at all |
+| After cards are thrown in | The next player deals | The same dealer deals again |
+| Deal, bids and play go | To the right | To the left |
+| Defenders without a trump | Deal again | Play on |
+| All four Jacks in one hand | Deal again | Play on |
+| Lowest bid, also after a pair | 16 | 15 or 17 |
+| If someone bids higher | The holder may match | One turn each |
+| All others pass | Next deal | The dealer plays at the lowest bid |
+| Double and redouble | Yes | No |
+| Bids of 21 or more | Start at 1 point | Start at 2 points |
+| 7th card trump | Yes | No |
+| 7th card trump needs | 1 point of its suit in all 8 cards | 1 more besides the 7th card, or nothing |
+| King and Queen pair | Moves the bid by 4 | No pair |
+| Whoever opens trump | Must play one | May play any card |
+| Bidder leads trump before it is open | Allowed | Not allowed |
+| Single hand | Yes | No |
+| A single hand is worth | 3 | 6 or 8 |
+
+The presets follow published descriptions, mainly [pagat.com](https://www.pagat.com/jass/29.html). Tables within a region differ too, so they are only a place to start.
 
 ## Code
 
 | Path | What it does |
 | --- | --- |
-| `lib/engine/game.dart` | All rules and match state, plain Dart |
+| `lib/engine/game.dart` | The course of a match, plain Dart |
+| `lib/engine/rules.dart` | House rules and the regional presets |
 | `lib/engine/move.dart` | One player's move, as made on screen, by the computer or on a friend's phone |
 | `lib/engine/ai.dart` | Computer players. They sample the cards they can't see and never peek |
 | `lib/controller.dart` | Turn pacing, background thinking, autosave |

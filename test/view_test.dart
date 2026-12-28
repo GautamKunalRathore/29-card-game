@@ -7,6 +7,8 @@ import 'package:twentynine/engine/cards.dart';
 import 'package:twentynine/engine/game.dart';
 import 'package:twentynine/engine/move.dart';
 
+import 'dice.dart';
+
 /// Every rule that can change what is secret, switched on.
 const _rules = Rules(lastTrickPoint: true, highBids: true, trumpWaits: true);
 
@@ -14,13 +16,15 @@ const _rules = Rules(lastTrickPoint: true, highBids: true, trumpWaits: true);
 void _play(int seed, int hands, void Function(Game g, Move next) look) {
   final r = Random(seed);
   final ai = Ai(Difficulty.easy, r);
-  var g = Game(random: r, rules: _rules);
+  // Every other match goes by whatever rules come up.
+  var odd = false;
+  Game match() =>
+      Game(random: r, rules: (odd = !odd) ? _rules : randomRules(r));
+  var g = match();
   while (hands > 0) {
     if (g.actor < 0) {
       if (!g.misdeal) hands--;
-      g.phase == Phase.matchOver
-          ? g = Game(random: r, rules: _rules)
-          : g.nextHand();
+      g.phase == Phase.matchOver ? g = match() : g.nextHand();
       continue;
     }
     var move = ai.decide(g);

@@ -49,6 +49,7 @@ class GuestTable extends ChangeNotifier {
   List<String> names = const [];
   List<bool> people = const [];
   bool resume = false;
+  Rules rules = const Rules();
 
   /// The match, once it has begun.
   GuestController? controller;
@@ -113,6 +114,7 @@ class GuestTable extends ChangeNotifier {
         names = (m['names'] as List).cast<String>().toList();
         people = (m['people'] as List).cast<bool>().toList();
         resume = m['resume'] as bool;
+        rules = Rules.fromJson(m['rules'] as List);
         if (names.length != 4 || people.length != 4) {
           throw const FormatException('Four seats expected');
         }

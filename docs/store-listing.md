@@ -23,7 +23,7 @@ Every deal is a plain random shuffle, and the computer players never see your ca
 PLAYED THE WAY YOU KNOW IT
 • Choose trump in secret, or let your 7th card decide
 • Show King and Queen of trump: 4 off your bid, or 4 on top of theirs
-• No points in your eight cards? The hand is dealt again
+• No points in your eight cards? The next player deals
 • 28 points in the cards and 1 for the last round
 • All 8 rounds win double, less than half your bid costs double
 • Bid made? Close the round and deal the next one
@@ -31,14 +31,16 @@ PLAYED THE WAY YOU KNOW IT
 • The score is kept on cards: red hearts when you win, black spades when you lose
 • Trump in the middle of the table, and who took each round along the top
 
-YOUR HOUSE RULES, FREE
-• 7th card trump and single hands on or off
-• King and Queen pair on or off
-• Look for points in four cards, in eight, or not at all
-• Double and redouble on or off
-• Dealer must bid 16 when everyone passes
-• Last round point, double wins and double losses on or off
-• Double for bids of 21 and up
+29 THE WAY YOUR REGION PLAYS IT
+29 is not the same in Dhaka, Kolkata and Lucknow. Start from a regional set of rules, then change whatever your table does differently:
+• Lowest bid 15, 16 or 17, matching a raise or one turn each
+• Play to the right or to the left
+• Points checked in four cards, in eight, or not at all
+• Who deals after cards are thrown in
+• 7th card trump, King and Queen pair, double and redouble
+• Single hands for 3, 6 or 8 points, or none
+• What the last round, all 8 rounds and less than half the bid are worth
+Your own mix is kept, and friends at your table see which rules you play.
 
 MAKE THE TABLE YOURS
 • Six ready-made looks: Club, Palace, Midnight, Heirloom, Monsoon and Easy read

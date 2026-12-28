@@ -13,7 +13,6 @@ import 'package:twentynine/ui/card_back.dart';
 import 'package:twentynine/ui/card_view.dart';
 import 'package:twentynine/ui/felt.dart';
 import 'package:twentynine/ui/score_board.dart';
-import 'package:twentynine/ui/settings_screen.dart';
 import 'package:twentynine/ui/table_screen.dart';
 
 import 'support.dart';
@@ -372,50 +371,5 @@ void main() {
     g.trumpOpen = true;
     await board();
     expect(find.bySemanticsLabel('Trump is Hearts'), findsOneWidget);
-  });
-
-  testWidgets('house rules for trump and single hands are kept', (
-    tester,
-  ) async {
-    setScreen(tester, const Size(360, 1400));
-    final store = await testStore();
-    expect(store.rules.toJson(), const Rules().toJson());
-    await tester.pumpWidget(
-      app(
-        store,
-        home: Scaffold(
-          body: ListenableBuilder(
-            listenable: store,
-            builder: (_, _) =>
-                SingleChildScrollView(child: RuleSwitches(store: store)),
-          ),
-        ),
-      ),
-    );
-    for (final rule in [
-      '7th card trump',
-      'Single hand',
-      'High bids count double',
-      'Last round point',
-      'All 8 rounds',
-      'Heavy loss',
-      'Trump has to wait',
-      'First 4 cards',
-    ]) {
-      await tester.tap(find.text(rule));
-      await tester.pump();
-    }
-    final r = store.rules;
-    expect(
-      (r.seventh, r.single, r.highBids, r.trumpWaits),
-      (false, false, true, true),
-    );
-    expect(
-      (r.lastTrickPoint, r.sweep, r.halfPenalty, r.minPoints),
-      (false, false, false, MinPoints.firstFour),
-    );
-    // They are still there the next time the app starts.
-    final again = await Store.open();
-    expect(again.rules.toJson(), r.toJson());
   });
 }

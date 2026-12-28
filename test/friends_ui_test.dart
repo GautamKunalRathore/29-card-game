@@ -181,6 +181,16 @@ void main() {
       await settle(tester, 200);
       expect(find.text("Gita's table"), findsOneWidget);
       expect(find.text('Gita'), findsOneWidget);
+      // The host sets the rules, and everybody can see which.
+      expect(find.textContaining('House rules in this match'), findsNothing);
+      host.store.rules = const Rules(clockwise: true, minBid: 15);
+      await settle(tester, 200);
+      expect(find.text('House rules in this match: own mix'), findsOneWidget);
+      expect(find.text('• Bids start at 15'), findsOneWidget);
+      expect(find.text('• Play goes to the left'), findsOneWidget);
+      host.store.rules = const Rules(minBid: 17);
+      await settle(tester, 200);
+      expect(find.text('• Play goes to the left'), findsNothing);
       await tester.scrollUntilVisible(
         find.text('Waiting for Gita to deal the cards'),
         60,
@@ -191,6 +201,8 @@ void main() {
       host.start();
       await settle(tester);
       expect(find.byType(TableScreen), findsOneWidget);
+      final played = tester.widget<TableScreen>(find.byType(TableScreen));
+      expect(played.controller!.game.rules, const Rules(minBid: 17));
       expect(find.text('Gita'), findsWidgets);
       for (var i = 0; i < 600 && host.controller!.game.tricksDone < 1; i++) {
         final h = host.controller!;

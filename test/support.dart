@@ -15,22 +15,31 @@ import 'package:twentynine/ui/hand.dart';
 import 'package:twentynine/ui/home_screen.dart';
 import 'package:twentynine/ui/theme.dart';
 
-/// Plays on until [stop] is true for a match started from the seed [from], or
-/// the next seed in which that ever happens.
+import 'dice.dart';
+
+/// Plays until [stop] is true for a match started from the seed [from], or the
+/// next seed in which that ever happens. Moves are made at random, which is
+/// quick, unless computers of some [level] should think about them.
 Game reach(
   bool Function(Game) stop, {
-  Difficulty level = Difficulty.easy,
+  Difficulty? level,
   Rules rules = const Rules(),
   int from = 1,
 }) {
   for (var seed = from; ; seed++) {
     final r = Random(seed);
-    final ai = Ai(level, r);
+    final ai = level == null ? null : Ai(level, r);
     final g = Game(random: r, rules: rules);
     while (true) {
       if (stop(g)) return g;
       if (g.phase == Phase.matchOver) break;
-      g.actor < 0 ? g.nextHand() : ai.act(g);
+      if (g.actor < 0) {
+        g.nextHand();
+      } else if (ai != null) {
+        ai.act(g);
+      } else {
+        randomMove(g, r).apply(g);
+      }
     }
   }
 }

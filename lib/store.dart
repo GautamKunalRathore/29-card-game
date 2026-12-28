@@ -239,15 +239,35 @@ class Store extends ChangeNotifier {
     single: _flag('ruleSingle', fallback: true),
     highBids: _flag('ruleHighBids', fallback: false),
     halfPenalty: _flag('ruleHalf', fallback: true),
-    minPoints: _enum(
-      'ruleMinPoints',
-      MinPoints.values,
-      const Rules().minPoints,
-    ),
+    minPoints: _minPoints,
     trumpWaits: _flag('ruleTrumpWaits', fallback: false),
     sweep: _flag('ruleSweep', fallback: true),
+    minBid: _prefs.getInt('ruleMinBid') ?? 16,
+    oneTurn: _flag('ruleOneTurn', fallback: false),
+    sameDealer: _flag('ruleSameDealer', fallback: false),
+    fourJacks: _flag('ruleFourJacks', fallback: true),
+    needTrumps: _flag('ruleNeedTrumps', fallback: true),
+    clockwise: _flag('ruleClockwise', fallback: false),
+    seventhPoint: _enum(
+      'ruleSeventhPoint',
+      SeventhPoint.values,
+      Rules.seventhBefore(_minPoints),
+    ),
+    openerTrumps: _flag('ruleOpenerTrumps', fallback: true),
+    singlePoints: _prefs.getInt('ruleSinglePoints') ?? 3,
+    halfOfGoal: _flag('ruleHalfOfGoal', fallback: false),
+    oneMore: _flag('ruleOneMore', fallback: false),
   );
+  MinPoints get _minPoints =>
+      _enum('ruleMinPoints', MinPoints.values, const Rules().minPoints);
   set rules(Rules r) {
+    // Kept aside, so that trying out a preset does not lose them. They may
+    // also come from version 1.5, which knew no presets.
+    for (final own in [rules, r]) {
+      if (own.preset == null) {
+        _prefs.setString('rulesMine', jsonEncode(own.toJson()));
+      }
+    }
     _prefs
       ..setBool('rulePair', r.pair)
       ..setBool('ruleDoubling', r.doubling)
@@ -259,8 +279,30 @@ class Store extends ChangeNotifier {
       ..setBool('ruleHalf', r.halfPenalty)
       ..setString('ruleMinPoints', r.minPoints.name)
       ..setBool('ruleTrumpWaits', r.trumpWaits)
-      ..setBool('ruleSweep', r.sweep);
+      ..setBool('ruleSweep', r.sweep)
+      ..setInt('ruleMinBid', r.minBid)
+      ..setBool('ruleOneTurn', r.oneTurn)
+      ..setBool('ruleSameDealer', r.sameDealer)
+      ..setBool('ruleFourJacks', r.fourJacks)
+      ..setBool('ruleNeedTrumps', r.needTrumps)
+      ..setBool('ruleClockwise', r.clockwise)
+      ..setString('ruleSeventhPoint', r.seventhPoint.name)
+      ..setBool('ruleOpenerTrumps', r.openerTrumps)
+      ..setInt('ruleSinglePoints', r.singlePoints)
+      ..setBool('ruleHalfOfGoal', r.halfOfGoal)
+      ..setBool('ruleOneMore', r.oneMore);
     notifyListeners();
+  }
+
+  /// The player's own mix of rules, if they ever made one.
+  Rules? get myRules {
+    if (rules.preset == null) return rules;
+    try {
+      final text = _prefs.getString('rulesMine');
+      return text == null ? null : Rules.fromJson(jsonDecode(text) as List);
+    } catch (_) {
+      return null;
+    }
   }
 
   int get target => _prefs.getInt('target') ?? 6;

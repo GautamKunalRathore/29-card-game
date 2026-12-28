@@ -5,7 +5,7 @@ import '../engine/cards.dart';
 import '../store.dart';
 import 'card_back.dart';
 import 'card_view.dart';
-import 'settings_screen.dart';
+import 'choice.dart';
 import 'theme.dart';
 
 /// Shows [child] as it would appear with another look.

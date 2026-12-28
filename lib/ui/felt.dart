@@ -66,7 +66,7 @@ class _Plan {
   late final Offset centre;
   late final Size tile, card;
 
-  /// By seat: where a played card lies, and where it comes from.
+  /// By place: where a played card lies, and where it comes from.
   late final List<Offset> spots, edges;
 }
 
@@ -127,9 +127,12 @@ class Felt extends StatelessWidget {
             top: plan.wide ? 1 : 6,
             child: _Seat(controller: c, seat: 2, inline: true),
           ),
-        for (final (seat, x) in [(3, -1.0), (1, 1.0)])
+        for (final seat in [3, 1])
           Align(
-            alignment: Alignment(x, plan.wide ? 0.4 : 0),
+            alignment: Alignment(
+              g.rules.place(seat) == 1 ? 1 : -1,
+              plan.wide ? 0.4 : 0,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
               child: FittedBox(
@@ -180,8 +183,10 @@ class Felt extends StatelessWidget {
         for (final p in resting ?? g.trick)
           _TrickCard(
             key: ValueKey(p.card.id),
-            from: plan.edges[p.seat],
-            to: c.gathering ? plan.edges[g.lastWinner] : plan.spots[p.seat],
+            from: plan.edges[g.rules.place(p.seat)],
+            to: c.gathering
+                ? plan.edges[g.rules.place(g.lastWinner)]
+                : plan.spots[g.rules.place(p.seat)],
             size: card,
             child: CardView(
               p.card,

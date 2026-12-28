@@ -10,6 +10,8 @@ import '../friends/host.dart';
 import '../friends/protocol.dart';
 import '../friends/wireless.dart';
 import '../store.dart';
+import 'choice.dart';
+import 'rules_screen.dart';
 import 'score_board.dart';
 import 'settings_screen.dart';
 import 'table_screen.dart';
@@ -267,13 +269,18 @@ class _HostScreenState extends State<HostScreen> {
             ),
           ),
         const SizedBox(height: 16),
-        _SeatMap(
-          names: table.names,
-          people: [
-            for (var s = 0; s < 4; s++) s == 0 || table.friends.containsKey(s),
-          ],
-          onSwap: table.friends.isEmpty ? null : table.swap,
-          onRemove: table.remove,
+        ListenableBuilder(
+          listenable: store,
+          builder: (context, _) => _SeatMap(
+            names: table.names,
+            people: [
+              for (var s = 0; s < 4; s++)
+                s == 0 || table.friends.containsKey(s),
+            ],
+            clockwise: table.rules.clockwise,
+            onSwap: table.friends.isEmpty ? null : table.swap,
+            onRemove: table.remove,
+          ),
         ),
         const SizedBox(height: 20),
         if (saved != null)
@@ -568,8 +575,16 @@ class _JoinScreenState extends State<JoinScreen> {
         ] else if (!inside)
           _Busy('Connecting to ${table.phone}')
         else ...[
-          _SeatMap(names: table.names, people: table.people),
+          _SeatMap(
+            names: table.names,
+            people: table.people,
+            clockwise: table.rules.clockwise,
+          ),
           const SizedBox(height: 20),
+          if (table.rules != const Rules()) ...[
+            RuleNotes(rules: table.rules),
+            const SizedBox(height: 20),
+          ],
           _Busy(
             table.connected
                 ? 'Waiting for ${table.host} to deal the cards'
@@ -586,11 +601,15 @@ class _SeatMap extends StatefulWidget {
   const _SeatMap({
     required this.names,
     required this.people,
+    required this.clockwise,
     this.onSwap,
     this.onRemove,
   });
   final List<String> names;
   final List<bool> people;
+
+  /// Whether the player after you sits on your left.
+  final bool clockwise;
   final void Function(int a, int b)? onSwap;
   final void Function(int seat)? onRemove;
 
@@ -623,11 +642,11 @@ class _SeatMapState extends State<_SeatMap> {
           ),
           child: Stack(
             children: [
-              for (final (seat, at) in const [
+              for (final (seat, at) in [
                 (0, Alignment.bottomCenter),
-                (1, Alignment.centerRight),
+                (widget.clockwise ? 3 : 1, Alignment.centerRight),
                 (2, Alignment.topCenter),
-                (3, Alignment.centerLeft),
+                (widget.clockwise ? 1 : 3, Alignment.centerLeft),
               ])
                 Align(alignment: at, child: _seat(seat, look)),
             ],

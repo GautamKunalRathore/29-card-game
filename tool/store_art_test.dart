@@ -12,7 +12,7 @@ import 'package:twentynine/store.dart';
 import 'package:twentynine/ui/card_back.dart';
 import 'package:twentynine/ui/card_view.dart';
 import 'package:twentynine/ui/friends_screen.dart';
-import 'package:twentynine/ui/home_screen.dart';
+import 'package:twentynine/ui/rules_screen.dart';
 import 'package:twentynine/ui/style_screen.dart';
 import 'package:twentynine/ui/table_screen.dart';
 import 'package:twentynine/ui/theme.dart';
@@ -189,7 +189,9 @@ void main() {
     });
   }
 
-  Widget table(Store store, bool Function(Game) stop, {int from = 1}) =>
+  // Such positions are rare. If a change of the rules or of the computer players
+  // makes one of these take long, look for another match to start [from].
+  Widget table(Store store, bool Function(Game) stop, {required int from}) =>
       TableScreen(
         game: reach(stop, level: Difficulty.medium, from: from),
         store: store,
@@ -210,13 +212,25 @@ void main() {
       g.trick.length == 3 &&
       g.legalCards.length > 1;
 
-  screen('1_play', (s) => table(s, (g) => midTrick(g) && g.bidder == 2));
+  screen(
+    '1_play',
+    (s) => table(
+      s,
+      (g) => midTrick(g) && g.bidder == 2 && g.points[0] > 2,
+      from: 2,
+    ),
+  );
   screen(
     '2_pair',
     (s) => table(
       s,
-      (g) => g.actor == 0 && g.canShowPair && g.bidder == 0 && g.bid > 17,
-      from: 21,
+      (g) =>
+          g.actor == 0 &&
+          g.canShowPair &&
+          g.bidder == 0 &&
+          g.bid > 17 &&
+          g.maxBid - g.points[1] >= g.goalWithPair(0),
+      from: 207,
     ),
     settings: look(LookPreset.palace),
     then: (tester) async {
@@ -226,7 +240,8 @@ void main() {
   );
   screen(
     '3_midnight',
-    (s) => table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen),
+    (s) =>
+        table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen, from: 7),
     settings: look(LookPreset.midnight),
   );
   screen(
@@ -235,13 +250,15 @@ void main() {
       s,
       (g) =>
           scored(g) && g.actor == 0 && g.phase == Phase.bidding && g.bid >= 17,
+      from: 11,
     ),
     settings: look(LookPreset.heirloom),
   );
   screen('5_looks', (s) => StyleScreen(store: s), upright: true);
   screen(
     '6_upright',
-    (s) => table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen),
+    (s) =>
+        table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen, from: 7),
     settings: look(LookPreset.club),
     upright: true,
   );
@@ -274,8 +291,8 @@ void main() {
     },
   );
   screen(
-    '8_home',
-    (s) => HomeScreen(store: s, think: thinkInline),
+    '8_rules',
+    (s) => RulesScreen(store: s..rules = RulePreset.bangladesh.rules),
     upright: true,
   );
 

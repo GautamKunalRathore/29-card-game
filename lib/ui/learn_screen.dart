@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/cards.dart';
+import '../engine/rules.dart';
 import 'card_view.dart';
+import 'rules_screen.dart';
 import 'theme.dart';
 
 /// A lesson is a short explanation and one question answered by tapping cards.
@@ -281,8 +283,8 @@ const _rules = [
   (
     'Shuffling again',
     'Everyone needs at least one point card, a J, 9, A or 10, among their '
-        'eight cards. If somebody has none, those cards are shown and the hand '
-        'is dealt again. If the 7th card is trump, the bidder also needs a '
+        'eight cards. If somebody has none, those cards are shown and the next '
+        'player deals. If the 7th card is trump, the bidder also needs a '
         'point card of that suit among their eight, and the 7th card itself '
         'counts. The hand is dealt again too if one player holds all four '
         'Jacks, or if the defenders have no trumps at all.',
@@ -343,13 +345,12 @@ const _rules = [
   ),
   (
     'House rules',
-    'Tables differ, so you can switch off the 7th card, single hands, the '
-        'pair or doubling, and make the dealer bid 16 when everyone passes. '
-        'Choose whether points are checked after four cards, after eight, or '
-        'not at all. You can also switch off the last round point, the double '
-        'win for all 8 rounds and the double loss below half the bid, let '
-        'bids of 21 or more count double, or keep the bidder from leading '
-        'trump before it is open. Choose them when you start a new match.',
+    'Tables differ from region to region. Under Settings, House rules you can '
+        'start from the way they play in one region and change every rule that '
+        'is not the same everywhere: who deals again, the lowest bid, the '
+        'direction of play, the 7th card, the pair, single hands, and what '
+        'the last round, all 8 rounds and less than half the bid are worth. '
+        'They count from your next match.',
   ),
   (
     'Playing with friends',
@@ -368,17 +369,30 @@ const _rules = [
   (
     'Why 29?',
     'The cards hold 28 points, and the last round is worth 1 more. Some '
-        'tables leave that point out. You can do so under House rules.',
+        'tables leave that point out. You can do so under Settings, House '
+        'rules.',
   ),
 ];
 
 class RulesList extends StatelessWidget {
-  const RulesList({super.key});
+  const RulesList({super.key, this.match = const Rules()});
+
+  /// The rules of the match that is being played.
+  final Rules match;
 
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
     children: [
+      if (match != const Rules()) ...[
+        RuleNotes(rules: match),
+        const SizedBox(height: 8),
+        Text(
+          'Below are the usual rules, which hold for everything else.',
+          style: TextStyle(color: context.look.soft),
+        ),
+        const SizedBox(height: 18),
+      ],
       for (final (title, text) in _rules) ...[
         Text(
           title,

@@ -1,6 +1,9 @@
 import 'dart:math';
 
 import 'cards.dart';
+import 'rules.dart';
+
+export 'rules.dart';
 
 /// Seats are 0 = you (south), 1 = right, 2 = partner, 3 = left.
 /// Play runs counter-clockwise, so the next seat is always `(seat + 1) % 4`.
@@ -33,16 +36,6 @@ enum VoidReason {
   noTrumpPoint,
 }
 
-/// When a hand without a single point is thrown in.
-enum MinPoints {
-  off('Off'),
-  firstFour('First 4 cards'),
-  allEight('All 8 cards');
-
-  const MinPoints(this.label);
-  final String label;
-}
-
 class Play {
   const Play(this.seat, this.card, this.trumpActive);
   final int seat;
@@ -55,122 +48,6 @@ class Play {
   List<int> toJson() => [seat, card.id, trumpActive ? 1 : 0];
   static Play fromJson(List<dynamic> j) =>
       Play(j[0] as int, PlayingCard(j[1] as int), j[2] == 1);
-}
-
-/// House rules, which differ from table to table.
-class Rules {
-  const Rules({
-    this.pair = true,
-    this.doubling = true,
-    this.dealerMustBid = false,
-    this.lastTrickPoint = true,
-    this.seventh = true,
-    this.single = true,
-    this.highBids = false,
-    this.halfPenalty = true,
-    this.minPoints = MinPoints.allEight,
-    this.trumpWaits = false,
-    this.sweep = true,
-  });
-
-  /// King and Queen of trump move the target by four.
-  final bool pair;
-  final bool doubling;
-
-  /// If the first three pass, the dealer plays at 16 instead of a redeal.
-  final bool dealerMustBid;
-
-  /// The last trick is worth one more point, making 29.
-  final bool lastTrickPoint;
-
-  /// The bidder may let their seventh card decide the trump suit.
-  final bool seventh;
-
-  /// Anyone may play alone, without trump, to win every trick.
-  final bool single;
-
-  /// Bids of [highBid] or more start at a stake of two.
-  final bool highBids;
-
-  /// Taking less than half the bid doubles the loss.
-  final bool halfPenalty;
-
-  /// Every player needs at least one point, and a bidder who left trump to
-  /// their seventh card needs one in that suit. Otherwise the cards are
-  /// shuffled again.
-  final MinPoints minPoints;
-
-  /// The bidder may not lead trump before it is open, unless they hold
-  /// nothing else.
-  final bool trumpWaits;
-
-  /// Bidders who take every trick win double.
-  final bool sweep;
-
-  static const highBid = 21;
-
-  Rules copyWith({
-    bool? pair,
-    bool? doubling,
-    bool? dealerMustBid,
-    bool? lastTrickPoint,
-    bool? seventh,
-    bool? single,
-    bool? highBids,
-    bool? halfPenalty,
-    MinPoints? minPoints,
-    bool? trumpWaits,
-    bool? sweep,
-  }) => Rules(
-    pair: pair ?? this.pair,
-    doubling: doubling ?? this.doubling,
-    dealerMustBid: dealerMustBid ?? this.dealerMustBid,
-    lastTrickPoint: lastTrickPoint ?? this.lastTrickPoint,
-    seventh: seventh ?? this.seventh,
-    single: single ?? this.single,
-    highBids: highBids ?? this.highBids,
-    halfPenalty: halfPenalty ?? this.halfPenalty,
-    minPoints: minPoints ?? this.minPoints,
-    trumpWaits: trumpWaits ?? this.trumpWaits,
-    sweep: sweep ?? this.sweep,
-  );
-
-  List<Object> toJson() => [
-    pair,
-    doubling,
-    dealerMustBid,
-    lastTrickPoint,
-    seventh,
-    single,
-    highBids,
-    halfPenalty,
-    minPoints.index,
-    trumpWaits,
-    sweep,
-  ];
-
-  static Rules fromJson(List<dynamic> j) {
-    // Matches saved before version 1.3 have only the first four, those of
-    // version 1.3 the first eight and those of 1.4 the first ten. They go on
-    // with the rules they were started with.
-    bool at(int i, {bool fallback = false}) =>
-        i < j.length ? j[i] as bool : fallback;
-    return Rules(
-      pair: at(0),
-      doubling: at(1),
-      dealerMustBid: at(2),
-      lastTrickPoint: at(3),
-      seventh: at(4, fallback: true),
-      single: at(5, fallback: true),
-      highBids: at(6),
-      halfPenalty: at(7),
-      minPoints: j.length > 8
-          ? MinPoints.values[j[8] as int]
-          : MinPoints.firstFour,
-      trumpWaits: at(9),
-      sweep: at(10),
-    );
-  }
 }
 
 /// What a player gets by closing the round before all cards are played.
@@ -188,8 +65,8 @@ class Closing {
   /// Game points for the bidding team.
   final int delta;
 
-  /// Whether the player who closes gives up a chance to do better: a double
-  /// win for every trick, or a double loss for less than half the bid.
+  /// Whether the player who closes gives up a chance to do better: a higher
+  /// win for every trick, or a higher loss for less than half the bid.
   final bool waives;
 
   /// Whether the player who closes wins every trick from here on.
@@ -232,12 +109,12 @@ class HandResult {
 
   bool get made => delta > 0;
 
-  /// Won double by taking every trick.
-  bool get swept => _double && made;
+  /// Won more by taking every trick.
+  bool get swept => _raised && made;
 
-  /// Lost double by taking less than half the bid.
-  bool get heavy => _double && !made;
-  bool get _double => !single && stake > 0 && delta.abs() > stake;
+  /// Lost more by taking less than half the bid.
+  bool get heavy => _raised && !made;
+  bool get _raised => !single && stake > 0 && delta.abs() > stake;
 
   /// The same result with the seats turned round by [turn].
   HandResult turned(int Function(int) turn, List<int> scores) => HandResult(
@@ -298,7 +175,10 @@ class Game {
 
   Game._(this.target, this.rules, this._random);
 
-  static const minBid = 16, pairShift = 4, singlePoints = 3;
+  static const pairShift = 4;
+
+  /// The lowest bid, below which no pair can bring it.
+  int get minBid => rules.minBid;
 
   /// All the points in a hand, which is also the highest bid.
   int get maxBid => rules.lastTrickPoint ? 29 : 28;
@@ -405,8 +285,11 @@ class Game {
   void nextHand() {
     _require(phase == Phase.handOver || phase == Phase.voided, 'Hand not over');
     if (phase == Phase.handOver) handNo++;
-    // After a misdeal the same player shuffles and deals again.
-    if (!misdeal) dealer = nextSeat(dealer);
+    final thrownIn = switch (voidReason) {
+      null || VoidReason.allPassed || VoidReason.neverOpened => false,
+      _ => true,
+    };
+    if (!(thrownIn && rules.sameDealer)) dealer = nextSeat(dealer);
     _deal();
   }
 
@@ -444,7 +327,7 @@ class Game {
     _require(low != null && amount >= low && amount <= maxBid, 'Illegal bid');
     bid = amount;
     calls[actor] = amount;
-    if (holder < 0) {
+    if (holder < 0 || rules.oneTurn) {
       holder = actor;
       _nextChallenger();
     } else {
@@ -556,22 +439,22 @@ class Game {
     }
     if (seventh) hands[bidder].remove(indicator);
     stock = [];
-    for (var s = 0; s < 4; s++) {
-      if (owned(s).where((c) => c.strength == PlayingCard.jack).length == 4) {
-        return _void(VoidReason.fourJacks, s);
+    if (rules.fourJacks) {
+      for (var s = 0; s < 4; s++) {
+        if (owned(s).where((c) => c.strength == PlayingCard.jack).length == 4) {
+          return _void(VoidReason.fourJacks, s);
+        }
       }
     }
     final defenders = [...hands[nextSeat(bidder)], ...hands[(bidder + 3) % 4]];
-    if (!defenders.any((c) => c.suit == trump)) {
+    if (rules.needTrumps && !defenders.any((c) => c.suit == trump)) {
       return _void(VoidReason.noTrumps);
     }
     if (rules.minPoints != MinPoints.off) {
       _checkPoints();
       if (phase == Phase.voided) return;
-      if (seventh && !hasTrumpPoint) {
-        return _void(VoidReason.noTrumpPoint, bidder);
-      }
     }
+    if (seventh && !seventhFits) return _void(VoidReason.noTrumpPoint, bidder);
     leader = nextSeat(dealer);
     if (rules.single) {
       phase = Phase.single;
@@ -583,9 +466,15 @@ class Game {
     }
   }
 
-  /// Whether the bidder owns a point card of the trump suit.
-  bool get hasTrumpPoint =>
-      owned(bidder).any((c) => c.suit == trump && c.points > 0);
+  /// Whether the bidder holds what [Rules.seventhPoint] asks for, while the
+  /// seventh card lies face down.
+  bool get seventhFits => switch (rules.seventhPoint) {
+    SeventhPoint.off => true,
+    SeventhPoint.any => owned(bidder).any(_trumpPoint),
+    SeventhPoint.another => hands[bidder].any(_trumpPoint),
+  };
+
+  bool _trumpPoint(PlayingCard c) => c.suit == trump && c.points > 0;
 
   /// Whether a trump suit has been settled in this hand. Everybody knows that
   /// much, even while the suit itself is a secret.
@@ -692,7 +581,7 @@ class Game {
     _require(canReveal, 'Trump cannot be opened now');
     voids[actor] |= 1 << ledSuit!.index;
     _open();
-    mustTrump = true;
+    mustTrump = rules.openerTrumps;
   }
 
   void _open() {
@@ -835,13 +724,20 @@ class Game {
   void _finishHand() {
     if (!trumpOpen) return _void(VoidReason.neverOpened);
     final taken = points[teamOf(bidder)];
-    final win = canSweep ? stake * 2 : stake;
-    final loss = rules.halfPenalty && taken * 2 < bid ? stake * 2 : stake;
+    final win = canSweep ? raisedStake : stake;
+    final heavy = rules.halfPenalty && taken * 2 < halfOf;
+    final loss = heavy ? raisedStake : stake;
     _record(bidder, bid, goal, taken, taken >= goal ? win : -loss);
   }
 
-  /// Whether the bidders have taken every trick so far, and win double if
-  /// they go on like that.
+  /// What every trick wins, and less than half the bid costs.
+  int get raisedStake => rules.oneMore ? stake + 1 : stake * 2;
+
+  /// The bid of which the bidders should take at least half.
+  int get halfOf => rules.halfOfGoal ? goal : bid;
+
+  /// Whether the bidders have taken every trick so far, and win more if they
+  /// go on like that.
   bool get canSweep =>
       rules.sweep &&
       bidder >= 0 &&
@@ -872,14 +768,16 @@ class Game {
         : goal;
     if (least >= raised) {
       if (!canSweep || rest && !bidding) return end(stake);
-      if (rest) return end(stake * 2);
+      if (rest) return end(raisedStake);
       // Only the bidders may give up their own chance of every trick.
       return bidding ? end(stake, waives: true) : null;
     }
     final lowered = pairPossible(team, actor) ? goalWithPair(team) : goal;
     if (most < lowered) {
-      if (!rules.halfPenalty || least * 2 >= bid) return end(-stake);
-      if (most * 2 < bid) return end(-stake * 2);
+      // A pair may still move what half is measured on.
+      final (low, high) = rules.halfOfGoal ? (lowered, raised) : (bid, bid);
+      if (!rules.halfPenalty || least * 2 >= high) return end(-stake);
+      if (most * 2 < low) return end(-raisedStake);
       // Here it is the defenders who could still get more.
       return bidding ? null : end(-stake, waives: true);
     }
@@ -948,7 +846,7 @@ class Game {
 
   void _finishSingle() {
     final won = tricks.where((t) => winning(t).seat == soloist).length;
-    final delta = won == 8 ? singlePoints : -singlePoints;
+    final delta = won == 8 ? rules.singlePoints : -rules.singlePoints;
     _record(soloist, 8, 8, won, delta);
   }
 

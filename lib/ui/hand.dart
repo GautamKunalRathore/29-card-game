@@ -80,7 +80,7 @@ class _HandState extends State<Hand> {
                       : 0,
                   child: _DealIn(
                     order: i,
-                    dealer: g.dealer,
+                    from: g.rules.place(g.dealer),
                     child: Semantics(
                       button: legal.contains(card),
                       child: GestureDetector(
@@ -144,12 +144,11 @@ class _PairTag extends StatelessWidget {
 
 /// New cards fly in one after another from whoever is dealing.
 class _DealIn extends StatelessWidget {
-  const _DealIn({
-    required this.order,
-    required this.dealer,
-    required this.child,
-  });
-  final int order, dealer;
+  const _DealIn({required this.order, required this.from, required this.child});
+  final int order;
+
+  /// The dealer's place at the table, see [Rules.place].
+  final int from;
   final Widget child;
 
   @override
@@ -169,7 +168,7 @@ class _DealIn extends StatelessWidget {
                 Offset(260, -120),
                 Offset(0, -220),
                 Offset(-260, -120),
-              ][dealer] *
+              ][from] *
               (1 - t),
           child: child,
         ),

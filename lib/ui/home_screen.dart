@@ -11,6 +11,8 @@ import 'card_view.dart';
 import 'friends_screen.dart';
 import 'learn_screen.dart';
 import 'score_board.dart';
+import 'choice.dart';
+import 'rules_screen.dart';
 import 'settings_screen.dart';
 import 'style_screen.dart';
 import 'table_screen.dart';

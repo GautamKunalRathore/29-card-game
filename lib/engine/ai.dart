@@ -104,7 +104,10 @@ class Ai {
     final need = partnerHolds
         ? low + style._overPartner
         : (rescue ? low - 2 : low);
-    return limit >= need ? Move.bid(low) : const Move.pass();
+    if (limit < need) return const Move.pass();
+    // With one turn each there is no answering a higher bid later on.
+    final early = g.rules.oneTurn && !partnerHolds && me != g.dealer;
+    return Move.bid(early ? low + max(0, limit - low) ~/ 2 : low);
   }
 
   /// Best trump for [me] and the highest bid it is worth. Null stands for
@@ -120,8 +123,8 @@ class Ai {
       for (var i = 0; i < samples; i++)
         _fullDeal(g, me)
           ..bidder = me
-          ..bid = max(g.bid, Game.minBid)
-          ..goal = max(g.bid, Game.minBid),
+          ..bid = max(g.bid, g.minBid)
+          ..goal = max(g.bid, g.minBid),
     ];
     var best = choices.first, bestMean = -1.0, limit = 0;
     for (final suit in choices) {
@@ -194,7 +197,7 @@ class Ai {
     sim
       ..indicator = card
       ..trump = card.suit;
-    return sim.rules.minPoints == MinPoints.off || sim.hasTrumpPoint;
+    return sim.seventhFits;
   }
 
   /// The suit the bidder probably picked, given the cards [sim] gives them

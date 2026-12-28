@@ -145,8 +145,12 @@ class _TableScreenState extends State<TableScreen> {
     builder: (_) => child,
   );
 
-  void _rules() =>
-      _sheet(const FractionallySizedBox(heightFactor: 0.9, child: RulesList()));
+  void _rules() => _sheet(
+    FractionallySizedBox(
+      heightFactor: 0.9,
+      child: RulesList(match: controller.game.rules),
+    ),
+  );
   void _scores() =>
       _sheet(ScoreSheet(game: controller.game, seats: controller.seats));
   void _review() =>

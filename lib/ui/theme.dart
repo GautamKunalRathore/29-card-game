@@ -280,6 +280,20 @@ ThemeData buildTheme(Look look) {
         padding: const EdgeInsets.symmetric(horizontal: 6),
       ),
     ),
+    chipTheme: ChipThemeData(
+      selectedColor: Palette.us,
+      labelStyle: const TextStyle(
+        fontFamily: 'PlusJakartaSans',
+        fontSize: 14,
+        color: Palette.text,
+      ),
+      secondaryLabelStyle: const TextStyle(
+        fontFamily: 'PlusJakartaSans',
+        fontSize: 14,
+        color: Palette.onAccent,
+      ),
+      side: BorderSide(color: look.line),
+    ),
     sliderTheme: SliderThemeData(inactiveTrackColor: look.line),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: look.deep,

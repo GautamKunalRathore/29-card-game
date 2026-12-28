@@ -2,57 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio.dart';
 import '../engine/ai.dart';
-import '../engine/game.dart';
 import '../store.dart';
+import 'choice.dart';
+import 'rules_screen.dart';
 import 'style_screen.dart';
 import 'theme.dart';
-
-/// A titled row of options, with an optional line explaining the choice.
-class Choice<T> extends StatelessWidget {
-  const Choice({
-    super.key,
-    required this.title,
-    required this.values,
-    required this.value,
-    required this.label,
-    required this.onChanged,
-    this.blurb,
-  });
-  final String title;
-  final List<T> values;
-  final T value;
-  final String Function(T) label;
-  final ValueChanged<T> onChanged;
-  final String? blurb;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 20),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        SegmentedButton<T>(
-          showSelectedIcon: false,
-          segments: [
-            for (final v in values)
-              ButtonSegment(
-                value: v,
-                label: FittedBox(fit: BoxFit.scaleDown, child: Text(label(v))),
-              ),
-          ],
-          selected: {value},
-          onSelectionChanged: (s) => onChanged(s.first),
-        ),
-        if (blurb case final text?) ...[
-          const SizedBox(height: 6),
-          Text(text, style: TextStyle(color: context.look.soft)),
-        ],
-      ],
-    ),
-  );
-}
 
 class PartnerChoice extends StatelessWidget {
   const PartnerChoice({super.key, required this.store});
@@ -82,126 +36,6 @@ class MatchLength extends StatelessWidget {
     onChanged: (t) => store.target = t,
   );
 }
-
-/// All house rules, folded away until somebody wants them.
-class HouseRules extends StatelessWidget {
-  const HouseRules({super.key, required this.store});
-  final Store store;
-
-  @override
-  Widget build(BuildContext context) => ExpansionTile(
-    tilePadding: EdgeInsets.zero,
-    shape: const Border(),
-    title: const Text(
-      'House rules',
-      style: TextStyle(fontWeight: FontWeight.w700),
-    ),
-    children: [RuleSwitches(store: store)],
-  );
-}
-
-class RuleSwitches extends StatelessWidget {
-  const RuleSwitches({super.key, required this.store});
-  final Store store;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = store.rules;
-    return Column(
-      children: [
-        Choice(
-          title: 'Shuffle again if someone has no points',
-          values: MinPoints.values,
-          value: r.minPoints,
-          label: (m) => m.label,
-          blurb: switch (r.minPoints) {
-            MinPoints.off => 'The hand is played whatever the cards are.',
-            MinPoints.firstFour =>
-              'Everyone needs a J, 9, A or 10 among their first four cards. '
-                  'If the 7th card is trump, the bidder needs one in that suit.',
-            MinPoints.allEight =>
-              'Everyone needs a J, 9, A or 10 once all cards are dealt. If '
-                  'the 7th card is trump, the bidder needs one in that suit.',
-          },
-          onChanged: (m) => store.rules = r.copyWith(minPoints: m),
-        ),
-        _switch(
-          '7th card trump',
-          'The bidder may let their 7th card decide',
-          r.seventh,
-          (v) => store.rules = r.copyWith(seventh: v),
-        ),
-        _switch(
-          'Single hand',
-          'Play alone without trump for 3 points',
-          r.single,
-          (v) => store.rules = r.copyWith(single: v),
-        ),
-        _switch(
-          'King and Queen pair',
-          'Showing it moves the bid by 4, but not below 16',
-          r.pair,
-          (v) => store.rules = r.copyWith(pair: v),
-        ),
-        _switch(
-          'Double and redouble',
-          'Raises the stake to 2 or 4',
-          r.doubling,
-          (v) => store.rules = r.copyWith(doubling: v),
-        ),
-        _switch(
-          'Dealer must bid',
-          'Plays at 16 if the others pass',
-          r.dealerMustBid,
-          (v) => store.rules = r.copyWith(dealerMustBid: v),
-        ),
-        _switch(
-          'Last round point',
-          '1 extra point, so bids go up to 29',
-          r.lastTrickPoint,
-          (v) => store.rules = r.copyWith(lastTrickPoint: v),
-        ),
-        _switch(
-          'High bids count double',
-          'Bids of ${Rules.highBid} or more start at 2 points',
-          r.highBids,
-          (v) => store.rules = r.copyWith(highBids: v),
-        ),
-        _switch(
-          'All 8 rounds',
-          'Bidders who take every round win double',
-          r.sweep,
-          (v) => store.rules = r.copyWith(sweep: v),
-        ),
-        _switch(
-          'Heavy loss',
-          'Taking less than half the bid costs double',
-          r.halfPenalty,
-          (v) => store.rules = r.copyWith(halfPenalty: v),
-        ),
-        _switch(
-          'Trump has to wait',
-          "The bidder can't lead trump before it is open",
-          r.trumpWaits,
-          (v) => store.rules = r.copyWith(trumpWaits: v),
-        ),
-      ],
-    );
-  }
-}
-
-Widget _switch(
-  String title,
-  String? detail,
-  bool value,
-  ValueChanged<bool> onChanged,
-) => SwitchListTile(
-  contentPadding: EdgeInsets.zero,
-  title: Text(title),
-  subtitle: detail == null ? null : Text(detail),
-  value: value,
-  onChanged: onChanged,
-);
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -255,6 +89,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
               children: [
+                HouseRules(store: store),
                 SoundSettings(store: store, audio: widget.audio),
                 const SizedBox(height: 8),
                 OutlinedButton(
@@ -289,23 +124,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   label: (s) => s.label,
                   onChanged: (s) => store.speed = s,
                 ),
-                _switch(
+                Toggle(
                   'Hint button',
-                  null,
-                  store.hints,
-                  (v) => store.hints = v,
+                  value: store.hints,
+                  onChanged: (v) => store.hints = v,
                 ),
-                _switch(
+                Toggle(
                   'Tap twice to play',
-                  'The first tap picks a card, the second plays it',
-                  store.tapTwice,
-                  (v) => store.tapTwice = v,
+                  detail: 'The first tap picks a card, the second plays it',
+                  value: store.tapTwice,
+                  onChanged: (v) => store.tapTwice = v,
                 ),
-                _switch(
+                Toggle(
                   'Vibrate',
-                  null,
-                  store.haptics,
-                  (v) => store.haptics = v,
+                  value: store.haptics,
+                  onChanged: (v) => store.haptics = v,
                 ),
                 const SizedBox(height: 16),
                 Text(

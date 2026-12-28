@@ -184,9 +184,10 @@ class HandOver extends StatelessWidget {
   }
 
   static String _taken(HandResult h) => h.swept
-      ? 'all 8 rounds, which wins double'
+      ? 'all 8 rounds, which wins ${h.delta} instead of ${h.stake}'
       : h.heavy
-      ? '${h.points}, less than half the bid, which costs double'
+      ? '${h.points}, less than half the bid, which costs ${-h.delta} '
+            'instead of ${h.stake}'
       : '${h.points}';
 
   static String _whyVoid(Game g, Seats seats) => switch (g.voidReason!) {
@@ -199,7 +200,9 @@ class HandOver extends StatelessWidget {
       '${seats.does(g.voidSeat, 'have', 'has')} no J, 9, A or 10',
     VoidReason.noTrumpPoint =>
       'The 7th card made ${g.trump!.label} trump. '
-          '${seats.does(g.voidSeat, 'hold')} no J, 9, A or 10 of it',
+          '${seats.does(g.voidSeat, 'hold')} no '
+          '${g.rules.seventhPoint == SeventhPoint.another ? 'other ' : ''}'
+          'J, 9, A or 10 of it',
   };
 }
 

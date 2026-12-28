@@ -40,6 +40,7 @@ class HostTable extends ChangeNotifier {
     _beat = Timer.periodic(heartbeat, (_) => _listenForSilence());
     saved = store.loadTable();
     resume = saved != null;
+    store.addListener(_rulesChanged);
   }
 
   final Wireless radio;
@@ -75,6 +76,14 @@ class HostTable extends ChangeNotifier {
   bool _closed = false;
 
   String get _me => cleanName(store.playerName);
+
+  /// The rules of the match that is about to start, or to go on.
+  Rules get rules => resume ? saved?.game.rules ?? store.rules : store.rules;
+
+  /// Friends in the lobby see which rules they are going to play by.
+  void _rulesChanged() {
+    if (controller == null) _tellAll();
+  }
 
   /// What everybody is called, by seat, with your own name for yourself.
   List<String> get names {
@@ -318,6 +327,7 @@ class HostTable extends ChangeNotifier {
                   (seat + i) % 4 == 0 || friends.containsKey((seat + i) % 4),
               ],
               'resume': resume,
+              'rules': rules.toJson(),
             })
           : encode('view', {
               'n': c.turn,
@@ -359,6 +369,7 @@ class HostTable extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    store.removeListener(_rulesChanged);
     _beat.cancel();
     _events.cancel();
     for (final friend in friends.values) {

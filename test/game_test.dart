@@ -511,16 +511,19 @@ void main() {
     const eight = Rules();
     const off = Rules(minPoints: MinPoints.off);
 
-    test('four cards without a point are thrown in, same dealer again', () {
-      final g = deal((g) => g.hands.any(empty), rules: four);
-      expect((g.phase, g.voidReason), (Phase.voided, VoidReason.noPoints));
-      expect(
-        (g.misdeal, g.actor, empty(g.hands[g.voidSeat])),
-        (true, -1, true),
-      );
-      g.nextHand();
-      expect((g.dealer, g.handNo, g.scores.join()), (1, 1, '00'));
-    });
+    test(
+      'four cards without a point are thrown in, and the next player deals',
+      () {
+        final g = deal((g) => g.hands.any(empty), rules: four);
+        expect((g.phase, g.voidReason), (Phase.voided, VoidReason.noPoints));
+        expect(
+          (g.misdeal, g.actor, empty(g.hands[g.voidSeat])),
+          (true, -1, true),
+        );
+        g.nextHand();
+        expect((g.dealer, g.handNo, g.scores.join()), (2, 1, '00'));
+      },
+    );
     test('nobody starts the bidding without a point', () {
       for (var seed = 0; seed < 300; seed++) {
         final g = Game(random: Random(seed), rules: four);
@@ -592,7 +595,8 @@ void main() {
       expect(with_('AH 10H 9S 10D', eight).phase, Phase.single);
       expect(with_('AH 10S KS 10D', eight).phase, Phase.single);
       expect(with_('AH 10H 9C 10D', eight).phase, Phase.single);
-      expect(with_('AH 10H KS 10D', off).phase, Phase.single);
+      final free = eight.copyWith(seventhPoint: SeventhPoint.off);
+      expect(with_('AH 10H KS 10D', free).phase, Phase.single);
     });
     test('with all eight cards, one player may still have nothing', () {
       final g = Game.fromJson(

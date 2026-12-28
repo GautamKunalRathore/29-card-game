@@ -300,7 +300,7 @@ class ContractLine extends StatelessWidget {
       final team = teamOf(caller), taken = g.points[team];
       final need = g.goal - taken;
       final left = g.maxBid - g.points[0] - g.points[1];
-      final toHalf = g.rules.halfPenalty ? (g.bid + 1) ~/ 2 - taken : 0;
+      final toHalf = g.rules.halfPenalty ? (g.halfOf + 1) ~/ 2 - taken : 0;
       who = '${seats.name(caller)} bid ${g.bid}';
       final pair = g.goal == g.bid ? '' : ' → ${g.goal}';
       final over = g.phase == Phase.handOver || g.phase == Phase.matchOver;
@@ -308,7 +308,7 @@ class ContractLine extends StatelessWidget {
           ? '$pair, bid ${g.history.last.made ? 'made' : 'failed'}'
           : need <= 0
           ? g.canSweep
-                ? '$pair, made. All 8 win double'
+                ? '$pair, made. All 8 rounds win ${g.raisedStake}'
                 : g.pairPossible(1 - team, TableController.you)
                 ? '$pair, made so far'
                 : '$pair, bid made'

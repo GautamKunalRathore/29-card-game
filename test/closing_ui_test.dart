@@ -119,7 +119,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Close round'));
       await tester.pumpAndSettle();
       expect(find.byType(HandOver), findsOneWidget);
-      expect(find.textContaining('double'), findsNothing);
+      expect(find.textContaining('instead of'), findsNothing);
       await close(tester);
     }
   });
@@ -153,8 +153,8 @@ void main() {
     tester,
   ) async {
     for (final (state, text, short) in [
-      (swept, 'took all 8 rounds, which wins double', 'every round'),
-      (heavy, 'less than half the bid, which costs double', 'less than half'),
+      (swept, 'took all 8 rounds, which wins', 'every round'),
+      (heavy, 'less than half the bid, which costs', 'less than half'),
     ]) {
       final g = Game.fromJson(state);
       await show(tester, state);

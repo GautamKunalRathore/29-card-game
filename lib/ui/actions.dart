@@ -190,10 +190,13 @@ class _ActionAreaState extends State<ActionArea> {
           _primary('Redouble', () => c.act(const Move.redouble(yes: true))),
         ]);
       case Phase.single when g.leader != _you:
-        return _prompt('Play single for 3 points? No partner, no trump', [
-          _secondary('No', () => c.act(const Move.single(yes: false))),
-          _primary('Play single', () => c.act(const Move.single(yes: true))),
-        ]);
+        return _prompt(
+          'Play single for ${g.rules.singlePoints} points? No partner, no trump',
+          [
+            _secondary('No', () => c.act(const Move.single(yes: false))),
+            _primary('Play single', () => c.act(const Move.single(yes: true))),
+          ],
+        );
       default:
         return _prompt(_playing(g), [
           if (g.canReveal)
@@ -242,8 +245,8 @@ class _ActionAreaState extends State<ActionArea> {
       return !end.waives
           ? '$state. Play on, or close the round'
           : end.made
-          ? '$state. All 8 rounds win double'
-          : '$state. Below half costs double';
+          ? '$state. All 8 rounds would win ${g.raisedStake}'
+          : '$state. Below half it costs ${g.raisedStake}';
     }
     final turn = g.trick.isEmpty ? 'Your lead' : 'Your turn';
     if (widget.controller.pairInWaiting && g.trumpOpen) {
@@ -267,7 +270,8 @@ class _ActionAreaState extends State<ActionArea> {
     final sure = await _confirm(
       'Play single?',
       '${c.seats.name(2)} puts their cards down and there is no trump. '
-          'Win all 8 rounds for 3 points. Lose one and it costs 3.',
+          'Win all 8 rounds for ${c.game.rules.singlePoints} points. Lose one '
+          'and it costs ${c.game.rules.singlePoints}.',
       yes: 'Play single',
       no: 'Cancel',
     );
@@ -280,7 +284,7 @@ class _ActionAreaState extends State<ActionArea> {
     final end = c.game.closing;
     if (end == null) return;
     if (end.waives) {
-      final one = c.game.stake, two = one * 2;
+      final one = c.game.stake, two = c.game.raisedStake;
       final sure = await _confirm(
         'Close the round?',
         end.made

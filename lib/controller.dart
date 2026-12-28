@@ -26,9 +26,18 @@ Future<Move> thinkInBackground(Game game, Difficulty level, RiskStyle style) =>
 Future<Move> thinkInline(Game game, Difficulty level, RiskStyle style) async =>
     Ai(level, null, style).decide(game);
 
-/// What the four players are called, starting with you.
+/// What the four players are called, starting with you and then in the order
+/// they play.
 class Seats {
   const Seats([this.names = const ['You', 'Right', 'Partner', 'Left']]);
+
+  /// A table where you play with the computer, named after where they sit.
+  Seats.around(Rules rules)
+    : this(
+        rules.clockwise
+            ? const ['You', 'Left', 'Partner', 'Right']
+            : const ['You', 'Right', 'Partner', 'Left'],
+      );
   final List<String> names;
 
   String name(int seat) => names[seat];
@@ -226,7 +235,7 @@ abstract class TableController extends ChangeNotifier {
       announce('${seats.does(game.soloist, 'play')} single!');
     } else if (opened) {
       announce(
-        game.mustTrump && before.actor >= 0
+        game.playedMask == before.played && before.actor >= 0
             ? '${seats.does(before.actor, 'open')} trump: ${game.trump!.label}'
             : 'Trump is ${game.trump!.label}',
       );
@@ -291,10 +300,10 @@ class GameController extends TableController {
     super.store, {
     super.think,
     super.audio,
-    super.seats,
+    Seats? seats,
     this.friends = const {},
     this.keep,
-  }) {
+  }) : super(seats: seats ?? Seats.around(game.rules)) {
     // A match picked up half-way has already been dealt.
     final fresh =
         game.bidder < 0 &&
@@ -393,6 +402,7 @@ class GameController extends TableController {
   void playAgain() {
     if (_running || !handFinished || game.phase != Phase.matchOver) return;
     game = Game(target: store.target, rules: store.rules);
+    if (!withFriends) seats = Seats.around(game.rules);
     _shuffle();
     _run();
   }

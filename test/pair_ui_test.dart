@@ -137,7 +137,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('no points'), findsNothing);
-    expect(store.loadMatch()!.dealer, dealer, reason: 'the same dealer again');
+    expect(store.loadMatch()!.dealer, (dealer + 1) % 4);
     expect(store.loadMatch()!.playedMask, 0);
     await close(tester);
   });
