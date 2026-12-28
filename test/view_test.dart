@@ -61,6 +61,7 @@ void main() {
   });
 
   test('a view is the same table, seen from the other side', () {
+    var closings = 0;
     _play(8, 25, (g, move) {
       final me = g.actor, v = g.view(me);
       expect((v.actor, v.phase, v.bid, v.goal), (0, g.phase, g.bid, g.goal));
@@ -87,10 +88,15 @@ void main() {
           g.indicator != null,
         ),
       );
+      Object? end(Closing? c) =>
+          c == null ? null : (c.points, c.delta, c.waives, c.rest);
+      expect(end(v.closing), end(g.closing));
+      if (g.closing != null) closings++;
       if (g.bidder >= 0) expect((v.bidder + me) % 4, g.bidder);
       // It survives the trip to another phone.
       expect(jsonEncode(Game.fromJson(v.toJson()).toJson()), _seen(g, me));
     });
+    expect(closings, greaterThan(20));
   });
 
   test('hints work on a view, and give a move the real table accepts', () {

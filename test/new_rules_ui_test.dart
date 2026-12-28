@@ -379,7 +379,7 @@ void main() {
   ) async {
     setScreen(tester, const Size(360, 1400));
     final store = await testStore();
-    expect((store.rules.seventh, store.rules.single), (true, true));
+    expect(store.rules.toJson(), const Rules().toJson());
     await tester.pumpWidget(
       app(
         store,
@@ -396,18 +396,26 @@ void main() {
       '7th card trump',
       'Single hand',
       'High bids count double',
+      'Last round point',
+      'All 8 rounds',
       'Heavy loss',
       'Trump has to wait',
-      'All 8 cards',
+      'First 4 cards',
     ]) {
       await tester.tap(find.text(rule));
       await tester.pump();
     }
     final r = store.rules;
     expect(
-      (r.seventh, r.single, r.highBids, r.halfPenalty),
+      (r.seventh, r.single, r.highBids, r.trumpWaits),
       (false, false, true, true),
     );
-    expect((r.minPoints, r.trumpWaits), (MinPoints.allEight, true));
+    expect(
+      (r.lastTrickPoint, r.sweep, r.halfPenalty, r.minPoints),
+      (false, false, false, MinPoints.firstFour),
+    );
+    // They are still there the next time the app starts.
+    final again = await Store.open();
+    expect(again.rules.toJson(), r.toJson());
   });
 }

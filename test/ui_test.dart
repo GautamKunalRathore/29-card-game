@@ -307,7 +307,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deal the cards'));
     await playUntil(tester, 'Rounds', orStopAt: 'Deal again');
-    expect(store.loadMatch()!.maxBid, 29);
+    expect(store.loadMatch()!.maxBid, 28);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

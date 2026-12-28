@@ -43,7 +43,8 @@ class HandOver extends StatelessWidget {
           ? '${seats.name(h.bidder)} played single and '
                 '${h.made ? 'won all 8 rounds' : 'lost round ${h.points + 1}'}. '
                 '${teamName(team)} ${signed(h.delta)}.'
-          : '$side needed ${h.goal} and took ${h.points}. '
+          : '$side needed ${h.goal} and took ${_taken(h)}. '
+                '${h.closed ? 'The round was closed early. ' : ''}'
                 '${teamName(team)} ${signed(h.delta)}.';
       if (g.phase == Phase.matchOver) {
         title = g.winner == 0 ? 'You win the match!' : 'They win the match';
@@ -51,85 +52,113 @@ class HandOver extends StatelessWidget {
       } else {
         title = h.single
             ? (h.made ? '${seats.name(h.bidder)} won it alone!' : 'Single lost')
+            : h.swept
+            ? '$side took all 8!'
             : h.made
             ? '$side made the bid'
             : '$side missed the bid';
         button = 'Next hand';
       }
     }
-    final result = Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              detail,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 17, height: 1.4),
-            ),
-            if (proof.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              FittedBox(
-                child: Row(
-                  children: [
-                    for (final card in proof)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: CardView(card, width: 58),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-            // A hand that is thrown in changes nothing.
-            if (g.phase != Phase.voided) ...[
-              const SizedBox(height: 16),
-              _BigScore(game: g),
-            ],
-            const SizedBox(height: 20),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 12,
-              runSpacing: 10,
+    Widget story({required bool tight}) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: tight ? 24 : 30,
+            height: tight ? 1.2 : null,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
+        ),
+        SizedBox(height: tight ? 4 : 8),
+        Text(
+          detail,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: tight ? 15 : 17,
+            height: tight ? 1.3 : 1.4,
+          ),
+        ),
+        if (proof.isNotEmpty) ...[
+          SizedBox(height: tight ? 8 : 12),
+          FittedBox(
+            child: Row(
               children: [
-                if (g.tricks.isNotEmpty)
-                  OutlinedButton(
-                    onPressed: onReview,
-                    child: const Text('See every card'),
-                  ),
-                if (g.phase == Phase.matchOver)
-                  OutlinedButton(onPressed: onHome, child: const Text('Home')),
-                if (controller.waitingToDeal case final host?)
+                for (final card in proof)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    child: Text(
-                      'Waiting for $host to deal',
-                      style: TextStyle(color: context.look.soft),
-                    ),
-                  )
-                else
-                  FilledButton(
-                    onPressed: g.phase == Phase.matchOver
-                        ? controller.playAgain
-                        : controller.nextHand,
-                    child: Text(button),
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: CardView(card, width: 58),
                   ),
               ],
             ),
-          ],
-        ),
-      ),
+          ),
+        ],
+        // A hand that is thrown in changes nothing.
+        if (g.phase != Phase.voided) ...[
+          SizedBox(height: tight ? 8 : 16),
+          _BigScore(game: g, cardWidth: tight ? 48 : 74),
+        ],
+      ],
+    );
+    final buttons = Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 12,
+      runSpacing: 10,
+      children: [
+        if (g.tricks.isNotEmpty)
+          OutlinedButton(
+            onPressed: onReview,
+            child: const Text('See every card'),
+          ),
+        if (g.phase == Phase.matchOver)
+          OutlinedButton(onPressed: onHome, child: const Text('Home')),
+        if (controller.waitingToDeal case final host?)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Text(
+              'Waiting for $host to deal',
+              style: TextStyle(color: context.look.soft),
+            ),
+          )
+        else
+          FilledButton(
+            onPressed: g.phase == Phase.matchOver
+                ? controller.playAgain
+                : controller.nextHand,
+            child: Text(button),
+          ),
+      ],
+    );
+    // The buttons stay in sight, however long the rest is.
+    final result = LayoutBuilder(
+      builder: (context, box) {
+        final tight = box.maxHeight < 290;
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(28, tight ? 4 : 12, 28, 0),
+                  child: story(tight: tight),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  tight ? 8 : 20,
+                  16,
+                  tight ? 4 : 12,
+                ),
+                child: buttons,
+              ),
+            ],
+          ),
+        );
+      },
     );
     return Stack(
       children: [
@@ -154,6 +183,12 @@ class HandOver extends StatelessWidget {
     );
   }
 
+  static String _taken(HandResult h) => h.swept
+      ? 'all 8 rounds, which wins double'
+      : h.heavy
+      ? '${h.points}, less than half the bid, which costs double'
+      : '${h.points}';
+
   static String _whyVoid(Game g, Seats seats) => switch (g.voidReason!) {
     VoidReason.allPassed => 'Everyone passed',
     VoidReason.fourJacks =>
@@ -163,15 +198,16 @@ class HandOver extends StatelessWidget {
     VoidReason.noPoints =>
       '${seats.does(g.voidSeat, 'have', 'has')} no J, 9, A or 10',
     VoidReason.noTrumpPoint =>
-      'The 7th card made ${g.trump!.label} trump, but '
+      'The 7th card made ${g.trump!.label} trump. '
           '${seats.does(g.voidSeat, 'hold')} no J, 9, A or 10 of it',
   };
 }
 
 /// Both score cards, lighting up what the hand has changed.
 class _BigScore extends StatelessWidget {
-  const _BigScore({required this.game});
+  const _BigScore({required this.game, required this.cardWidth});
   final Game game;
+  final double cardWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +228,7 @@ class _BigScore extends StatelessWidget {
                     score: game.scores[team],
                     from: before[team],
                     target: game.target,
-                    width: 74,
+                    width: cardWidth,
                   ),
                   const SizedBox(width: 10),
                   Column(
@@ -256,7 +292,13 @@ class ScoreSheet extends StatelessWidget {
                           : 'Hand ${h.hand}: ${seats.name(h.bidder)} bid '
                                 '${h.bid}'
                                 '${h.goal == h.bid ? '' : ' → ${h.goal}'}, '
-                                'took ${h.points}',
+                                'took ${h.points}'
+                                '${h.swept
+                                    ? ', every round'
+                                    : h.heavy
+                                    ? ', less than half'
+                                    : ''}'
+                                '${h.closed ? ', closed early' : ''}',
                     ),
                     subtitle: Text(
                       'Us ${signed(h.scores[0])}, Them ${signed(h.scores[1])}',

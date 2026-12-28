@@ -48,9 +48,10 @@ const lessons = [
   Lesson(
     title: 'Bidding',
     text:
-        'After four cards, players bid how many of the 28 points their team '
-        'will take, from 16 up. If someone raises you, match them to keep the '
-        'bid. The winner picks a trump suit in secret and keeps every card.',
+        'The cards hold 28 points and the last round adds 1, so there are 29. '
+        'After four cards, players bid how many their team will take, from 16 '
+        'up. If someone raises you, match them to keep the bid. The winner '
+        'picks a trump suit in secret and keeps every card.',
     question: 'You won the bid. Which suit makes the best trump?',
     cards: ['JC', '9C', '7H', 'QD'],
     right: {'JC', '9C'},
@@ -250,12 +251,13 @@ const _rules = [
   (
     'Teams and cards',
     'Four players, partners opposite. 32 cards, ranked J 9 A 10 K Q 8 7 in '
-        'every suit. J is 3 points, 9 is 2, A and 10 are 1. 28 points in all.',
+        'every suit. J is 3 points, 9 is 2, A and 10 are 1. That makes 28, and '
+        'whoever wins the last round gets 1 more: 29 points in all.',
   ),
   (
     'Bidding',
     "Everyone gets four cards. The player on the dealer's right speaks "
-        'first. Bids run from 16 to 28. The holder of the bid can match a '
+        'first. Bids run from 16 to 29. The holder of the bid can match a '
         'raise; the challenger must then go higher or pass. If all four pass, '
         'the cards are dealt again.',
   ),
@@ -278,12 +280,12 @@ const _rules = [
   ),
   (
     'Shuffling again',
-    'Everyone needs at least one point card: a J, 9, A or 10. If somebody has '
-        'none among their first four cards, those cards are shown and the '
-        'same dealer shuffles again. If the 7th card is trump, the bidder '
-        'needs a point card of that suit, and the 7th card itself counts. '
-        'The hand is also dealt again if one player holds all four Jacks, or '
-        'if the defenders have no trumps at all.',
+    'Everyone needs at least one point card, a J, 9, A or 10, among their '
+        'eight cards. If somebody has none, those cards are shown and the hand '
+        'is dealt again. If the 7th card is trump, the bidder also needs a '
+        'point card of that suit among their eight, and the 7th card itself '
+        'counts. The hand is dealt again too if one player holds all four '
+        'Jacks, or if the defenders have no trumps at all.',
   ),
   (
     'Playing',
@@ -316,13 +318,26 @@ const _rules = [
     'King and Queen of trump in one hand, with neither played yet. Once trump '
         'is open and your side has won a round after that, you can show them '
         'on your turn. Shown by the bidding side, the bid drops by 4, but not below '
-        '16. Shown by the other side, it goes up by 4, but not above 28. If '
+        '16. Shown by the other side, it goes up by 4, but not above 29. If '
         'you forget, the pair is shown when you play one of the two.',
+  ),
+  (
+    'Closing the round',
+    'Once trump is open and the result is certain, you can tap Close round on '
+        'your turn instead of playing the last cards. That is when the bid is '
+        'made, when it can no longer be made, or when you lead and nobody can '
+        'beat your cards. It is offered only if nothing you cannot see could '
+        'change the result, such as a pair. The computer never closes. If a '
+        'side could still win double, or make the bidders lose double, only '
+        'that side may close, and it gives up the chance.',
   ),
   (
     'Scoring',
     'Only the bidding team scores: plus the stake if they reach the bid, '
-        'minus the stake if they miss. Points won are red hearts on your '
+        'minus the stake if they miss. The stake is 1, doubled 2, redoubled 4. '
+        'Bidders who take all 8 rounds win double: 2 instead of 1, or 4 if '
+        'it was doubled. Bidders who take less than half of what they bid '
+        'lose double. Points won are red hearts on your '
         'score card, points lost are black spades. Six hearts win the match, '
         'six spades lose it (three in a quick match).',
   ),
@@ -331,10 +346,10 @@ const _rules = [
     'Tables differ, so you can switch off the 7th card, single hands, the '
         'pair or doubling, and make the dealer bid 16 when everyone passes. '
         'Choose whether points are checked after four cards, after eight, or '
-        'not at all. You can also add the last round point, let bids of 21 or '
-        'more count double, double the loss for taking less than half the '
-        'bid, or keep the bidder from leading trump before it is open. '
-        'Choose them when you start a new match.',
+        'not at all. You can also switch off the last round point, the double '
+        'win for all 8 rounds and the double loss below half the bid, let '
+        'bids of 21 or more count double, or keep the bidder from leading '
+        'trump before it is open. Choose them when you start a new match.',
   ),
   (
     'Playing with friends',
@@ -352,8 +367,8 @@ const _rules = [
   ),
   (
     'Why 29?',
-    'Some tables give 1 extra point for the last round, making 29. Turn it '
-        'on under House rules if you play that way.',
+    'The cards hold 28 points, and the last round is worth 1 more. Some '
+        'tables leave that point out. You can do so under House rules.',
   ),
 ];
 

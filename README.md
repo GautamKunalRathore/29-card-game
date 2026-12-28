@@ -19,22 +19,24 @@ The Indian card game 29 for Android. Offline, free, no ads, no tracking. Play wi
 - Hints, and a look at every card after each hand
 - The score is kept on cards, as at a real table: red hearts for points won, black spades for points lost
 - See who took every round and what it was worth
-- House rules: cards without points, 7th card trump, single hand, pair, doubling, dealer must bid, last round point, high bids count double, heavy loss, no leading trump before it is open
+- Close a round as soon as its result is certain, instead of playing the last cards
+- House rules: cards without points, 7th card trump, single hand, pair, doubling, dealer must bid, last round point, high bids count double, all 8 rounds, heavy loss, no leading trump before it is open
 
 ## Rules used
 
-Regional rules differ. These are the defaults; ten points can be changed under House rules:
+Regional rules differ. These are the defaults; eleven points can be changed under House rules:
 
-- 32 cards ranked J 9 A 10 K Q 8 7, worth 28 points. No extra point for the last round.
-- If any of the four players has no J, 9, A or 10 among their first four cards, the cards are shown, shuffled and dealt again by the same dealer. The house rule can look at all eight cards instead, or be switched off.
-- Bids from 16 to 28 on the first four cards. The holder can match a raise. If all pass, the hand is redealt.
+- 32 cards ranked J 9 A 10 K Q 8 7, worth 28 points. The last round gives 1 more, so there are 29.
+- If any of the four players has no J, 9, A or 10 among their eight cards, the hand is dealt again. The house rule can look at the first four cards instead, before the bidding, or be switched off.
+- Bids from 16 to 29 on the first four cards. The holder can match a raise. If all pass, the hand is redealt.
 - The bidder picks a trump suit in secret and keeps all eight cards. Or they let their 7th card decide: it lies face down after the second deal and returns to their hand when trump is opened. If the bidder then holds no J, 9, A or 10 of trump, counting the 7th card itself, the hand is dealt again.
 - A player who can't follow suit may open trump, and must then play a trump if able. If nobody opens it in eight rounds, the hand is cancelled.
 - Double (2 points) and redouble (4 points) before the second deal.
 - Single hand: before the first lead, anyone with at least one card that could lose may play alone, without trump or doubling. Their partner sits out and they lead. All eight rounds win 3 points, the first lost round costs 3.
-- Pair: a player who holds King and Queen of trump may show them on their turn, once trump is open and their team has won a round since. That lowers the bid by 4 for the bidders (never below 16) or raises it by 4 against them (never above 28).
+- Pair: a player who holds King and Queen of trump may show them on their turn, once trump is open and their team has won a round since. That lowers the bid by 4 for the bidders (never below 16) or raises it by 4 against them (never above 29).
 - Redeal if one player holds four Jacks or the defenders have no trumps.
-- Only the bidding team, or the single player's, scores. The match ends at +6 or −6 (or ±3).
+- Only the bidding team, or the single player's, scores. Bidders who take all eight rounds win double (2, or 4 if it was doubled), and bidders who take less than half of their bid lose double. The match ends at +6 or −6 (or ±3).
+- Closing the round: once trump is open and nothing a player cannot see could change the result, they may end the hand on their turn. That is when the bid is made, when it can no longer be made, or when they lead and win every round from there. If a double win or loss is still possible, only the side that would gain from it may close, and gives it up. Computer players never close.
 
 ## Code
 

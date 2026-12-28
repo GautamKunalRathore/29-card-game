@@ -154,6 +154,41 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a guest can close the round for everyone', (tester) async {
+    await open(tester);
+    final table = await join(tester, 'Asha');
+    host.start();
+    await tester.pump(const Duration(milliseconds: 200));
+    final guest = table.controller!, h = host.controller!;
+    for (
+      var step = 0;
+      !(guest.yourTurn && guest.game.closing != null);
+      step++
+    ) {
+      expect(step, lessThan(6000));
+      if (h.game.phase == Phase.matchOver) h.playAgain();
+      // Before that, closing is refused and the table simply goes on.
+      if (guest.yourTurn && guest.game.phase == Phase.playing) {
+        guest.act(const Move.close());
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(h.game.history.where((r) => r.closed), isEmpty);
+      }
+      await everyonePlays(tester);
+    }
+    final end = guest.game.closing!, hand = h.game.history.length;
+    guest.act(const Move.close());
+    await tester.pump(const Duration(milliseconds: 100));
+    for (final c in [h, guest]) {
+      expect((c.handFinished, c.game.history.length), (true, hand + 1));
+      expect(c.game.history.last.closed, isTrue);
+      expect(c.game.history.last.delta, end.delta);
+    }
+    expect(h.notice, 'Asha closes the round');
+    expect(guest.notice, isNull);
+    expect(jsonEncode(guest.game.toJson()), seenFromHost('Asha'));
+    await close(tester);
+  });
+
   testWidgets('no phone is ever sent a card its player may not see', (
     tester,
   ) async {

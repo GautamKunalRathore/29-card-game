@@ -63,13 +63,14 @@ class Rules {
     this.pair = true,
     this.doubling = true,
     this.dealerMustBid = false,
-    this.lastTrickPoint = false,
+    this.lastTrickPoint = true,
     this.seventh = true,
     this.single = true,
     this.highBids = false,
-    this.halfPenalty = false,
-    this.minPoints = MinPoints.firstFour,
+    this.halfPenalty = true,
+    this.minPoints = MinPoints.allEight,
     this.trumpWaits = false,
+    this.sweep = true,
   });
 
   /// King and Queen of trump move the target by four.
@@ -103,6 +104,9 @@ class Rules {
   /// nothing else.
   final bool trumpWaits;
 
+  /// Bidders who take every trick win double.
+  final bool sweep;
+
   static const highBid = 21;
 
   Rules copyWith({
@@ -116,6 +120,7 @@ class Rules {
     bool? halfPenalty,
     MinPoints? minPoints,
     bool? trumpWaits,
+    bool? sweep,
   }) => Rules(
     pair: pair ?? this.pair,
     doubling: doubling ?? this.doubling,
@@ -127,6 +132,7 @@ class Rules {
     halfPenalty: halfPenalty ?? this.halfPenalty,
     minPoints: minPoints ?? this.minPoints,
     trumpWaits: trumpWaits ?? this.trumpWaits,
+    sweep: sweep ?? this.sweep,
   );
 
   List<Object> toJson() => [
@@ -140,11 +146,13 @@ class Rules {
     halfPenalty,
     minPoints.index,
     trumpWaits,
+    sweep,
   ];
 
   static Rules fromJson(List<dynamic> j) {
     // Matches saved before version 1.3 have only the first four, those of
-    // version 1.3 the first eight.
+    // version 1.3 the first eight and those of 1.4 the first ten. They go on
+    // with the rules they were started with.
     bool at(int i, {bool fallback = false}) =>
         i < j.length ? j[i] as bool : fallback;
     return Rules(
@@ -160,8 +168,34 @@ class Rules {
           ? MinPoints.values[j[8] as int]
           : MinPoints.firstFour,
       trumpWaits: at(9),
+      sweep: at(10),
     );
   }
+}
+
+/// What a player gets by closing the round before all cards are played.
+class Closing {
+  const Closing({
+    required this.points,
+    required this.delta,
+    this.waives = false,
+    this.rest = false,
+  });
+
+  /// Points the bidding team ends up with.
+  final int points;
+
+  /// Game points for the bidding team.
+  final int delta;
+
+  /// Whether the player who closes gives up a chance to do better: a double
+  /// win for every trick, or a double loss for less than half the bid.
+  final bool waives;
+
+  /// Whether the player who closes wins every trick from here on.
+  final bool rest;
+
+  bool get made => delta > 0;
 }
 
 class HandResult {
@@ -174,6 +208,8 @@ class HandResult {
     required this.delta,
     required this.scores,
     this.single = false,
+    this.closed = false,
+    this.stake = 0,
   });
 
   final int hand, bidder, bid, goal;
@@ -187,7 +223,35 @@ class HandResult {
   /// Game points added to the bidding team (negative when the bid failed).
   final int delta;
   final List<int> scores;
+
+  /// Whether somebody closed the round before all cards were played.
+  final bool closed;
+
+  /// What the hand was played for, or 0 in matches saved before version 1.5.
+  final int stake;
+
   bool get made => delta > 0;
+
+  /// Won double by taking every trick.
+  bool get swept => _double && made;
+
+  /// Lost double by taking less than half the bid.
+  bool get heavy => _double && !made;
+  bool get _double => !single && stake > 0 && delta.abs() > stake;
+
+  /// The same result with the seats turned round by [turn].
+  HandResult turned(int Function(int) turn, List<int> scores) => HandResult(
+    hand: hand,
+    bidder: turn(bidder),
+    bid: bid,
+    goal: goal,
+    points: points,
+    delta: delta,
+    scores: scores,
+    single: single,
+    closed: closed,
+    stake: stake,
+  );
 
   List<Object> toJson() => [
     hand,
@@ -198,6 +262,8 @@ class HandResult {
     delta,
     scores,
     single,
+    closed,
+    stake,
   ];
   static HandResult fromJson(List<dynamic> j) => HandResult(
     hand: j[0] as int,
@@ -208,6 +274,8 @@ class HandResult {
     delta: j[5] as int,
     scores: (j[6] as List).cast<int>(),
     single: j.length > 7 && j[7] as bool,
+    closed: j.length > 8 && j[8] as bool,
+    stake: j.length > 9 ? j[9] as int : 0,
   );
 }
 
@@ -767,8 +835,115 @@ class Game {
   void _finishHand() {
     if (!trumpOpen) return _void(VoidReason.neverOpened);
     final taken = points[teamOf(bidder)];
+    final win = canSweep ? stake * 2 : stake;
     final loss = rules.halfPenalty && taken * 2 < bid ? stake * 2 : stake;
-    _record(bidder, bid, goal, taken, taken >= goal ? stake : -loss);
+    _record(bidder, bid, goal, taken, taken >= goal ? win : -loss);
+  }
+
+  /// Whether the bidders have taken every trick so far, and win double if
+  /// they go on like that.
+  bool get canSweep =>
+      rules.sweep &&
+      bidder >= 0 &&
+      soloist < 0 &&
+      tricks.every((t) => teamOf(winning(t).seat) == teamOf(bidder));
+
+  // ---------------------------------------------------------------- closing
+
+  /// What the player to act gets by closing the round now, or null while the
+  /// rest of the cards could still change the result.
+  ///
+  /// It depends only on what that player can see, so being able to close says
+  /// nothing about hidden cards, and guests work it out like the host does.
+  Closing? get closing {
+    // The last card of each player is played faster than it is given up.
+    if (phase != Phase.playing || soloist >= 0) return null;
+    if (!trumpOpen || tricksDone > 6) return null;
+    final team = teamOf(bidder), bidding = teamOf(actor) == team;
+    final open = maxBid - points[0] - points[1];
+    final rest = _takesTheRest;
+    final least = points[team] + (rest && bidding ? open : 0);
+    final most = points[team] + (rest && !bidding ? 0 : open);
+    Closing end(int delta, {bool waives = false}) =>
+        Closing(points: least, delta: delta, waives: waives, rest: rest);
+
+    final raised = pairPossible(1 - team, actor)
+        ? goalWithPair(1 - team)
+        : goal;
+    if (least >= raised) {
+      if (!canSweep || rest && !bidding) return end(stake);
+      if (rest) return end(stake * 2);
+      // Only the bidders may give up their own chance of every trick.
+      return bidding ? end(stake, waives: true) : null;
+    }
+    final lowered = pairPossible(team, actor) ? goalWithPair(team) : goal;
+    if (most < lowered) {
+      if (!rules.halfPenalty || least * 2 >= bid) return end(-stake);
+      if (most * 2 < bid) return end(-stake * 2);
+      // Here it is the defenders who could still get more.
+      return bidding ? null : end(-stake, waives: true);
+    }
+    return null;
+  }
+
+  /// Whether the player to act leads and wins every trick from here on,
+  /// whoever holds the cards they cannot see.
+  bool get _takesTheRest {
+    if (trick.isNotEmpty) return false;
+    final mine = hands[actor];
+    final unseen = [
+      for (final c in PlayingCard.deck)
+        if (playedMask & c.bit == 0 && !mine.contains(c)) c,
+    ];
+    final trumpsOut = unseen.any((c) => c.suit == trump);
+    return mine.every(
+      (card) =>
+          (card.suit == trump || !trumpsOut) &&
+          !unseen.any((c) => c.suit == card.suit && c.strength > card.strength),
+    );
+  }
+
+  /// Whether, for all that [viewer] knows, [team] could still show the pair
+  /// and change what the bidders need.
+  bool pairPossible(int team, int viewer) {
+    if (!rules.pair || pairSeat >= 0 || goalWithPair(team) == goal) {
+      return false;
+    }
+    if (!trumpOpen) return true;
+    final pair = [
+      PlayingCard.of(trump!, PlayingCard.king),
+      PlayingCard.of(trump!, PlayingCard.queen),
+    ];
+    if (pair.any((c) => playedMask & c.bit != 0)) return false;
+    final mine = hands[viewer].where(isPairCard).length;
+    if (mine > 0) return mine == 2 && teamOf(viewer) == team;
+    final bidderHasOne =
+        shownIndicator != null && pair.contains(shownIndicator);
+    return [0, 1, 2, 3].any(
+      (seat) =>
+          seat != viewer &&
+          teamOf(seat) == team &&
+          hands[seat].length > 1 &&
+          voids[seat] & (1 << trump!.index) == 0 &&
+          (!bidderHasOne || seat == bidder),
+    );
+  }
+
+  /// Ends the hand here with the result that is already certain.
+  void closeRound() {
+    final result = closing;
+    _require(result != null, 'The round can still go either way');
+    // Cards of an unfinished trick count as not played.
+    for (final p in trick) {
+      hands[p.seat]
+        ..add(p.card)
+        ..sort(PlayingCard.compare);
+      playedMask &= ~p.card.bit;
+    }
+    trick = [];
+    mustTrump = false;
+    points[teamOf(bidder)] = result!.points;
+    _record(bidder, bid, goal, result.points, result.delta, closed: true);
   }
 
   void _finishSingle() {
@@ -777,7 +952,14 @@ class Game {
     _record(soloist, 8, 8, won, delta);
   }
 
-  void _record(int seat, int bid, int goal, int taken, int delta) {
+  void _record(
+    int seat,
+    int bid,
+    int goal,
+    int taken,
+    int delta, {
+    bool closed = false,
+  }) {
     final team = teamOf(seat);
     scores[team] = (scores[team] + delta).clamp(-target, target);
     history.add(
@@ -790,6 +972,8 @@ class Game {
         delta: delta,
         scores: List.of(scores),
         single: soloist >= 0,
+        closed: closed,
+        stake: stake,
       ),
     );
     actor = -1;
@@ -890,19 +1074,7 @@ class Game {
       ..trick = plays(trick)
       ..lastTrick = plays(lastTrick)
       ..tricks = [for (final t in tricks) plays(t)]
-      ..history = [
-        for (final h in history)
-          HandResult(
-            hand: h.hand,
-            bidder: turn(h.bidder),
-            bid: h.bid,
-            goal: h.goal,
-            points: h.points,
-            delta: h.delta,
-            scores: byTeam(h.scores),
-            single: h.single,
-          ),
-      ];
+      ..history = [for (final h in history) h.turned(turn, byTeam(h.scores))];
   }
 
   Map<String, dynamic> toJson() => {
@@ -966,7 +1138,7 @@ class Game {
             j['target'] as int,
             // Matches saved by version 1.0 have no rules or trick list.
             j['rules'] == null
-                ? const Rules()
+                ? Rules.fromJson(const [true, true, false, false])
                 : Rules.fromJson(j['rules'] as List),
             Random(),
           )

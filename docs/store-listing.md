@@ -23,7 +23,10 @@ Every deal is a plain random shuffle, and the computer players never see your ca
 PLAYED THE WAY YOU KNOW IT
 • Choose trump in secret, or let your 7th card decide
 • Show King and Queen of trump: 4 off your bid, or 4 on top of theirs
-• No points in your first cards? They are shuffled again
+• No points in your eight cards? The hand is dealt again
+• 28 points in the cards and 1 for the last round
+• All 8 rounds win double, less than half your bid costs double
+• Bid made? Close the round and deal the next one
 • Play single: alone, no trump, all 8 rounds for 3 points
 • The score is kept on cards: red hearts when you win, black spades when you lose
 • Trump in the middle of the table, and who took each round along the top
@@ -31,11 +34,11 @@ PLAYED THE WAY YOU KNOW IT
 YOUR HOUSE RULES, FREE
 • 7th card trump and single hands on or off
 • King and Queen pair on or off
-• Shuffle again on four cards, on eight, or never
+• Look for points in four cards, in eight, or not at all
 • Double and redouble on or off
 • Dealer must bid 16 when everyone passes
-• Last round point, for bids up to 29
-• Double for bids of 21 and up, or for losing heavily
+• Last round point, double wins and double losses on or off
+• Double for bids of 21 and up
 
 MAKE THE TABLE YOURS
 • Six ready-made looks: Club, Palace, Midnight, Heirloom, Monsoon and Easy read

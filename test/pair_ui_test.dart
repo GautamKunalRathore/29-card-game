@@ -9,6 +9,9 @@ import 'package:twentynine/ui/table_screen.dart';
 
 import 'support.dart';
 
+/// Cards are looked at before the bidding, as was usual until version 1.4.
+const _four = Rules(minPoints: MinPoints.firstFour);
+
 /// The pair and hands that are dealt again, as seen on the table.
 void main() {
   /// One of every kind of screen, found once and used by several tests.
@@ -22,7 +25,6 @@ void main() {
       doubled.toJson(),
       for (final state in <bool Function(Game)>[
         (g) => g.actor == 0 && g.canShowPair,
-        (g) => g.misdeal && g.voidSeat != 0,
         (g) => g.voidReason == VoidReason.noTrumpPoint,
         (g) => g.phase == Phase.chooseTrump && g.actor == 0,
         (g) => g.phase == Phase.single && g.actor == 0 && g.leader != 0,
@@ -31,6 +33,7 @@ void main() {
         (g) => g.phase == Phase.matchOver,
       ])
         reach(state).toJson(),
+      reach((g) => g.misdeal && g.voidSeat != 0, rules: _four).toJson(),
     ];
   });
 
@@ -118,7 +121,7 @@ void main() {
   testWidgets('cards without points are shown and shuffled again', (
     tester,
   ) async {
-    final g = reach((g) => g.misdeal && g.handNo > 1);
+    final g = reach((g) => g.misdeal && g.handNo > 1, rules: _four);
     final seat = g.voidSeat, dealer = g.dealer;
     final store = await show(tester, g);
     expect(find.textContaining('no points'), findsNothing, reason: 'dealing');
@@ -144,7 +147,7 @@ void main() {
     await show(tester, g);
     expect(find.text('New deal'), findsOneWidget);
     expect(
-      find.textContaining('The 7th card made ${g.trump!.label} trump, but'),
+      find.textContaining('The 7th card made ${g.trump!.label} trump. '),
       findsOneWidget,
     );
     for (final card in g.owned(g.voidSeat)) {

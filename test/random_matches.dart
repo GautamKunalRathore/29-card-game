@@ -8,10 +8,16 @@ import 'package:twentynine/engine/game.dart';
 /// Plays random legal matches, checking invariants and save/load each step.
 void randomMatches(int shard) {
   test('random matches keep every invariant ($shard)', () {
-    var singles = 0, asked = 0, pairs = 0, misdeals = 0;
+    var singles = 0, asked = 0, pairs = 0, misdeals = 0, closed = 0;
+    // Half of them with the rules that were usual until version 1.4.
+    final rules = shard.isEven
+        ? const Rules()
+        : Rules.fromJson(const [
+            true, true, false, false, true, true, false, false, 1, false, //
+          ]);
     for (var seed = shard; seed < 200; seed += 4) {
       final r = Random(seed);
-      var g = Game(random: r);
+      var g = Game(random: r, rules: rules);
       while (g.phase != Phase.matchOver) {
         switch (g.phase) {
           case Phase.bidding:
@@ -37,6 +43,13 @@ void randomMatches(int shard) {
             }
             g.answerSingle(g.hasWeakCard(g.actor) && r.nextInt(12) == 0);
           case Phase.playing:
+            if (g.closing != null && r.nextInt(8) == 0) {
+              g.closeRound();
+              break;
+            }
+            if (g.closing == null) {
+              expect(g.closeRound, throwsA(isA<IllegalMove>()));
+            }
             if (g.canReveal && r.nextBool()) g.revealTrump();
             if (g.canShowPair && r.nextBool()) {
               asked++;
@@ -55,9 +68,21 @@ void randomMatches(int shard) {
               expect(g.tricks.every((t) => t.length == 3), isTrue);
               expect(g.hands[g.sittingOut].length, 8);
             } else {
-              expect(g.points[0] + g.points[1], 28);
-              expect(g.playedMask, 0xFFFFFFFF);
               expect(g.trumpOpen, isTrue);
+              final h = g.history.last;
+              expect(h.made, h.delta > 0);
+              if (h.closed) {
+                closed++;
+                expect(g.trick, isEmpty);
+                expect(g.tricksDone, lessThan(7));
+                expect(
+                  {for (final hand in g.hands) hand.length}.single,
+                  8 - g.tricksDone,
+                );
+              } else {
+                expect(g.points[0] + g.points[1], g.maxBid);
+                expect(g.playedMask, 0xFFFFFFFF);
+              }
               if (g.pairSeat < 0) {
                 expect(g.goal, g.bid);
               } else {
@@ -66,7 +91,7 @@ void randomMatches(int shard) {
                   g.goal,
                   teamOf(g.pairSeat) == teamOf(g.bidder)
                       ? max(16, g.bid - 4)
-                      : min(28, g.bid + 4),
+                      : min(g.maxBid, g.bid + 4),
                 );
               }
             }
@@ -93,6 +118,7 @@ void randomMatches(int shard) {
     expect(singles, greaterThan(20));
     expect(asked, greaterThan(0));
     expect(pairs, greaterThan(3));
-    expect(misdeals, greaterThan(20));
+    expect(closed, greaterThan(20));
+    expect(misdeals, shard.isEven ? 0 : greaterThan(20));
   });
 }

@@ -119,8 +119,18 @@ class Store extends ChangeNotifier {
   Store(this._prefs);
   final SharedPreferences _prefs;
 
-  static Future<Store> open() async =>
-      Store(await SharedPreferences.getInstance());
+  static Future<Store> open() async {
+    final prefs = await SharedPreferences.getInstance();
+    // Version 1.5 changed what is usual for these three. Changing any house
+    // rule used to store them all, so an old value need not be a choice.
+    if ((prefs.getInt('rulesVersion') ?? 0) < 1) {
+      for (final key in ['ruleLastTrick', 'ruleHalf', 'ruleMinPoints']) {
+        await prefs.remove(key);
+      }
+      await prefs.setInt('rulesVersion', 1);
+    }
+    return Store(prefs);
+  }
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) =>
       values.asNameMap()[_prefs.getString(key)] ?? fallback;
@@ -224,17 +234,18 @@ class Store extends ChangeNotifier {
     pair: _flag('rulePair', fallback: true),
     doubling: _flag('ruleDoubling', fallback: true),
     dealerMustBid: _flag('ruleDealer', fallback: false),
-    lastTrickPoint: _flag('ruleLastTrick', fallback: false),
+    lastTrickPoint: _flag('ruleLastTrick', fallback: true),
     seventh: _flag('ruleSeventh', fallback: true),
     single: _flag('ruleSingle', fallback: true),
     highBids: _flag('ruleHighBids', fallback: false),
-    halfPenalty: _flag('ruleHalf', fallback: false),
+    halfPenalty: _flag('ruleHalf', fallback: true),
     minPoints: _enum(
       'ruleMinPoints',
       MinPoints.values,
       const Rules().minPoints,
     ),
     trumpWaits: _flag('ruleTrumpWaits', fallback: false),
+    sweep: _flag('ruleSweep', fallback: true),
   );
   set rules(Rules r) {
     _prefs
@@ -247,7 +258,8 @@ class Store extends ChangeNotifier {
       ..setBool('ruleHighBids', r.highBids)
       ..setBool('ruleHalf', r.halfPenalty)
       ..setString('ruleMinPoints', r.minPoints.name)
-      ..setBool('ruleTrumpWaits', r.trumpWaits);
+      ..setBool('ruleTrumpWaits', r.trumpWaits)
+      ..setBool('ruleSweep', r.sweep);
     notifyListeners();
   }
 

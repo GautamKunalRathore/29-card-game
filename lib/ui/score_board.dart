@@ -297,14 +297,25 @@ class ContractLine extends StatelessWidget {
       who = seats.does(caller, 'play');
       status = ' single, all 8 to win';
     } else {
-      final need = g.goal - g.points[teamOf(caller)];
+      final team = teamOf(caller), taken = g.points[team];
+      final need = g.goal - taken;
       final left = g.maxBid - g.points[0] - g.points[1];
+      final toHalf = g.rules.halfPenalty ? (g.bid + 1) ~/ 2 - taken : 0;
       who = '${seats.name(caller)} bid ${g.bid}';
       final pair = g.goal == g.bid ? '' : ' → ${g.goal}';
-      status = need <= 0
-          ? '$pair, bid made'
-          : need > left
-          ? '$pair, bid failed'
+      final over = g.phase == Phase.handOver || g.phase == Phase.matchOver;
+      status = over
+          ? '$pair, bid ${g.history.last.made ? 'made' : 'failed'}'
+          : need <= 0
+          ? g.canSweep
+                ? '$pair, made. All 8 win double'
+                : g.pairPossible(1 - team, TableController.you)
+                ? '$pair, made so far'
+                : '$pair, bid made'
+          : need > left && !g.pairPossible(team, TableController.you)
+          ? toHalf > 0 && toHalf <= left
+                ? '$pair, failed. $toHalf to reach half'
+                : '$pair, bid failed'
           : '$pair, $need to go';
     }
     return FittedBox(

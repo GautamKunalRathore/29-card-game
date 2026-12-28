@@ -168,6 +168,12 @@ class RuleSwitches extends StatelessWidget {
           (v) => store.rules = r.copyWith(highBids: v),
         ),
         _switch(
+          'All 8 rounds',
+          'Bidders who take every round win double',
+          r.sweep,
+          (v) => store.rules = r.copyWith(sweep: v),
+        ),
+        _switch(
           'Heavy loss',
           'Taking less than half the bid costs double',
           r.halfPenalty,

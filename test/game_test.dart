@@ -55,7 +55,7 @@ void main() {
       expect(g.actor, 0);
       expect(g.hands.every((h) => h.length == 4), isTrue);
       expect(() => g.placeBid(15), throwsA(isA<IllegalMove>()));
-      expect(() => g.placeBid(29), throwsA(isA<IllegalMove>()));
+      expect(() => g.placeBid(30), throwsA(isA<IllegalMove>()));
       g.placeBid(16);
       expect(g.actor, 1);
     });
@@ -103,15 +103,15 @@ void main() {
       v.nextHand();
       expect((v.dealer, v.handNo, v.scores.join()), (0, 1, '00'));
     });
-    test('a bid of 28 ends the auction, but the holder may match it', () {
-      final open = fresh()..placeBid(28);
+    test('a bid of 29 ends the auction, but the holder may match it', () {
+      final open = fresh()..placeBid(29);
       expect(open.bidder, 0);
       final g = fresh()
         ..placeBid(16)
-        ..placeBid(28);
+        ..placeBid(29);
       expect(g.canMatch, isTrue);
       g.matchBid();
-      expect((g.bidder, g.goal), (0, 28));
+      expect((g.bidder, g.goal), (0, 29));
     });
   });
 
@@ -400,7 +400,7 @@ void main() {
     test('can be switched off', () {
       final g =
           Game(dealer: 3, random: Random(1), rules: const Rules(single: false))
-            ..placeBid(28)
+            ..placeBid(29)
             ..chooseTrump(Suit.hearts)
             ..answerDouble(false)
             ..answerDouble(false);
@@ -434,9 +434,9 @@ void main() {
       expect(run(0, 16).canShowPair, isFalse, reason: 'it changes nothing');
       expect((run(0, 22)..showPair()).pairSeat, 0);
     });
-    test('defending side adds four, never over 28', () {
+    test('defending side adds four, never over 29', () {
       expect(shown(1, 18), 22);
-      expect(shown(3, 26), 28);
+      expect(shown(3, 26), 29);
     });
     test('is only shown when its holder decides, and only once', () {
       final g = run(0, 20);
@@ -507,11 +507,12 @@ void main() {
     }
 
     bool empty(List<PlayingCard> hand) => hand.every((x) => x.points == 0);
-    const eight = Rules(minPoints: MinPoints.allEight);
+    const four = Rules(minPoints: MinPoints.firstFour);
+    const eight = Rules();
     const off = Rules(minPoints: MinPoints.off);
 
     test('four cards without a point are thrown in, same dealer again', () {
-      final g = deal((g) => g.hands.any(empty));
+      final g = deal((g) => g.hands.any(empty), rules: four);
       expect((g.phase, g.voidReason), (Phase.voided, VoidReason.noPoints));
       expect(
         (g.misdeal, g.actor, empty(g.hands[g.voidSeat])),
@@ -522,7 +523,7 @@ void main() {
     });
     test('nobody starts the bidding without a point', () {
       for (var seed = 0; seed < 300; seed++) {
-        final g = Game(random: Random(seed));
+        final g = Game(random: Random(seed), rules: four);
         while (g.misdeal) {
           g.nextHand();
         }
@@ -611,6 +612,8 @@ void main() {
     test('can be switched off', () {
       final g = deal((g) => g.hands.any(empty), rules: off);
       expect(g.phase, Phase.bidding);
+      // By default nobody looks before all eight cards are dealt.
+      expect(deal((g) => g.hands.any(empty)).phase, Phase.bidding);
     });
     test('a match from version 1.3 goes on, with the new rule', () {
       final g = deal((g) => g.phase == Phase.bidding);
@@ -654,7 +657,9 @@ void main() {
   });
 
   group('scoring', () {
+    /// The defenders have won some trick before, unless [all].
     Game lastTrick({
+      bool all = false,
       required int before,
       required int stake,
       int goal = 18,
@@ -673,17 +678,25 @@ void main() {
           ..stake = stake
           ..scores = [score, 0]
           ..points = [before, 25 - before]
+          ..tricks = [
+            [
+              Play(all ? 2 : 3, c('JD'), false),
+              for (final s in [0, 1, all ? 3 : 2]) Play(s, c('7D'), false),
+            ],
+          ]
           ..play(c('JS'))
           ..play(c('7S'))
           ..play(c('8S'))
           ..play(c('7C'));
 
     test('reaching the goal exactly wins the stake', () {
-      final g = lastTrick(before: 15, stake: 2);
+      // The Jack is worth 3, and the last trick 1.
+      final g = lastTrick(before: 14, stake: 2);
       expect((g.scores[0], g.history.last.made), (2, true));
+      expect(g.history.last.points, 18);
     });
     test('one short loses the stake; defenders never score', () {
-      final g = lastTrick(before: 14, stake: 4);
+      final g = lastTrick(before: 13, stake: 4);
       expect(g.scores, [-4, 0]);
       expect(g.phase, Phase.handOver);
     });
@@ -693,11 +706,34 @@ void main() {
       final lost = lastTrick(before: 0, stake: 4, score: -3);
       expect((lost.scores[0], lost.winner), (-6, 1));
     });
-    test('taking less than half the bid can be made to cost double', () {
-      const rules = Rules(halfPenalty: true);
-      expect(lastTrick(before: 4, stake: 1, rules: rules).scores[0], -2);
-      expect(lastTrick(before: 6, stake: 1, rules: rules).scores[0], -1);
-      expect(lastTrick(before: 4, stake: 1).scores[0], -1);
+    test('taking less than half the bid costs double', () {
+      final bad = lastTrick(before: 4, stake: 1);
+      expect((bad.scores[0], bad.history.last.heavy), (-2, true));
+      expect(lastTrick(before: 4, stake: 2).scores[0], -4);
+      // Exactly half of 18 is enough.
+      final half = lastTrick(before: 5, stake: 1);
+      expect((half.scores[0], half.history.last.heavy), (-1, false));
+      const off = Rules(halfPenalty: false);
+      expect(lastTrick(before: 4, stake: 1, rules: off).scores[0], -1);
+    });
+    test('taking all eight tricks wins double, but not for defenders', () {
+      final g = lastTrick(before: 25, stake: 1, all: true);
+      expect((g.scores[0], g.history.last.swept), (2, true));
+      expect(lastTrick(before: 25, stake: 2, all: true).scores[0], 4);
+      expect(lastTrick(before: 25, stake: 1).scores[0], 1);
+      const off = Rules(sweep: false);
+      expect(
+        lastTrick(before: 25, stake: 1, all: true, rules: off).scores[0],
+        1,
+      );
+    });
+    test('results keep what they were worth when saved', () {
+      final h = lastTrick(before: 4, stake: 2).history.last;
+      final back = HandResult.fromJson(h.toJson());
+      expect((back.heavy, back.swept, back.closed), (true, false, false));
+      // Version 1.4 did not save the stake.
+      final old = HandResult.fromJson(h.toJson().sublist(0, 8));
+      expect((old.heavy, old.delta), (false, -4));
     });
   });
 
@@ -744,10 +780,7 @@ void main() {
     });
     test('last trick point makes 29, and matches save their rules', () {
       final r = Random(4);
-      final g = Game(
-        random: r,
-        rules: const Rules(lastTrickPoint: true, single: false),
-      );
+      final g = Game(random: r, rules: const Rules(single: false));
       expect(g.maxBid, 29);
       while (g.phase != Phase.handOver) {
         if (g.phase == Phase.voided) {
@@ -766,6 +799,21 @@ void main() {
         ..remove('rules')
         ..remove('tricks');
       expect(Game.fromJson(old).maxBid, 28);
+    });
+    test('a match saved by version 1.4 goes on with its own rules', () {
+      final old = fresh().toJson()
+        ..['rules'] = [
+          true, true, false, false, true, true, false, false, 1, false, //
+        ];
+      final r = Game.fromJson(old).rules;
+      expect(
+        (r.lastTrickPoint, r.halfPenalty, r.sweep, r.minPoints),
+        (false, false, false, MinPoints.firstFour),
+      );
+      expect(
+        Rules.fromJson(const Rules().toJson()).toJson(),
+        const Rules().toJson(),
+      );
     });
     test('a card hidden in version 1.2 goes back before the deal', () {
       final g = fresh()

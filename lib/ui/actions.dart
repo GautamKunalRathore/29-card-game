@@ -57,7 +57,10 @@ class _ActionAreaState extends State<ActionArea> {
   Widget build(BuildContext context) {
     final c = widget.controller, g = c.game;
     final child = c.yourTurn
-        ? _Settle(key: ValueKey((g.phase, g.canShowPair)), child: _yourTurn())
+        ? _Settle(
+            key: ValueKey((g.phase, g.canShowPair, g.closing != null)),
+            child: _yourTurn(),
+          )
         : _waiting(c, g);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: _side ? 2 : 8, vertical: 2),
@@ -198,6 +201,7 @@ class _ActionAreaState extends State<ActionArea> {
           if (g.canShowPair)
             _primary('Show pair', () => c.act(const Move.pair())),
           if (c.maySingle) _secondary('Play single', _askSingle),
+          if (g.closing != null) _secondary('Close round', _close),
         ]);
     }
   }
@@ -225,6 +229,22 @@ class _ActionAreaState extends State<ActionArea> {
       return _side ? 'Win every round' : 'You play single. Win every round';
     }
     if (g.leadingSecretTrump) return 'Your lead, but not trump yet';
+    if (g.closing case final end?) {
+      if (_side) {
+        return end.rest
+            ? 'You win the rest'
+            : end.made
+            ? 'Bid made'
+            : 'Bid failed';
+      }
+      if (end.rest) return 'Your cards win every round from here';
+      final state = end.made ? 'Bid made' : 'Bid failed';
+      return !end.waives
+          ? '$state. Play on, or close the round'
+          : end.made
+          ? '$state. All 8 rounds win double'
+          : '$state. Below half costs double';
+    }
     final turn = g.trick.isEmpty ? 'Your lead' : 'Your turn';
     if (widget.controller.pairInWaiting && g.trumpOpen) {
       return '$turn. Win a round to show your pair';
@@ -244,29 +264,63 @@ class _ActionAreaState extends State<ActionArea> {
   /// You lead, so the button is next to your cards: better to ask again.
   Future<void> _askSingle() async {
     final c = widget.controller;
+    final sure = await _confirm(
+      'Play single?',
+      '${c.seats.name(2)} puts their cards down and there is no trump. '
+          'Win all 8 rounds for 3 points. Lose one and it costs 3.',
+      yes: 'Play single',
+      no: 'Cancel',
+    );
+    if (sure && c.maySingle) c.act(const Move.single(yes: true));
+  }
+
+  /// Closing changes nothing, unless you give up a chance to do better.
+  Future<void> _close() async {
+    final c = widget.controller;
+    final end = c.game.closing;
+    if (end == null) return;
+    if (end.waives) {
+      final one = c.game.stake, two = one * 2;
+      final sure = await _confirm(
+        'Close the round?',
+        end.made
+            ? 'Your side could still take all 8 rounds, which wins $two '
+                  'points. Closing now wins $one.'
+            : 'They could still end below half of their bid, which costs '
+                  'them $two points. Closing now costs them $one.',
+        yes: 'Close round',
+        no: 'Play on',
+      );
+      if (!sure) return;
+    }
+    if (c.yourTurn && c.game.closing != null) c.act(const Move.close());
+  }
+
+  /// Whether you are still here and tapped [yes].
+  Future<bool> _confirm(
+    String title,
+    String text, {
+    required String yes,
+    required String no,
+  }) async {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Play single?'),
-        content: Text(
-          '${c.seats.name(2)} puts their cards down and there is no trump. '
-          'Win all 8 rounds for 3 points. Lose one and it costs 3.',
-        ),
+        title: Text(title),
+        content: Text(text),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(no),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Play single'),
+            child: Text(yes),
           ),
         ],
       ),
     );
-    if (sure == true && mounted && c.maySingle) {
-      c.act(const Move.single(yes: true));
-    }
+    return sure == true && mounted;
   }
 
   Widget _prompt(String text, List<Widget> buttons, {bool soft = false}) {

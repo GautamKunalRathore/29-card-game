@@ -14,6 +14,7 @@ enum Act {
   open,
   pair,
   play,
+  close,
 }
 
 /// One decision, in a form that can be sent to another phone.
@@ -31,6 +32,7 @@ class Move {
   const Move.open() : this._(Act.open);
   const Move.pair() : this._(Act.pair);
   const Move.play(PlayingCard card) : this._(Act.play, card as int);
+  const Move.close() : this._(Act.close);
 
   final Act act;
 
@@ -55,6 +57,7 @@ class Move {
     Act.open => g.revealTrump(),
     Act.pair => g.showPair(),
     Act.play => g.play(card),
+    Act.close => g.closeRound(),
   };
 
   List<int> toJson() => [act.index, value];

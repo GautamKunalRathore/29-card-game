@@ -328,7 +328,8 @@ class Ai {
   double _value(Game sim, int team) {
     if (sim.phase == Phase.voided) return 0;
     final hand = sim.history.last;
-    final v = (hand.made ? 1.0 : -1.0) + (hand.points - hand.goal) * 0.03;
+    // Double wins and losses count, and beyond that every point helps a bit.
+    final v = hand.delta / sim.stake + (hand.points - hand.goal) * 0.03;
     return team == teamOf(hand.bidder) ? v : -v;
   }
 

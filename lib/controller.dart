@@ -135,6 +135,10 @@ abstract class TableController extends ChangeNotifier {
   /// only what you can see.
   Future<void> askHint() async {
     if (!yourTurn || hintLoading) return;
+    if (game.closing case final end? when !end.waives) {
+      hint = const Hint('Hint: the result is certain. Close the round');
+      return notifyListeners();
+    }
     final asked = turn;
     hintLoading = true;
     notifyListeners();
@@ -175,6 +179,8 @@ abstract class TableController extends ChangeNotifier {
         return const Hint('Hint: open trump');
       case Act.pair:
         return const Hint('Hint: show your pair');
+      case Act.close:
+        return const Hint('Hint: close the round');
       case Act.play:
         final card = move.card;
         if (now.trick.isEmpty) {
@@ -210,7 +216,13 @@ abstract class TableController extends ChangeNotifier {
     if (opened || game.pairSeat >= 0 && before.pairSeat < 0) {
       audio.play(Sfx.trump);
     }
-    if (game.soloist >= 0 && before.soloist < 0) {
+    if (game.history.length > before.hands && game.history.last.closed) {
+      // Whatever was announced before is of no interest any more.
+      notice = null;
+      if (before.actor != you) {
+        announce('${seats.does(before.actor, 'close')} the round');
+      }
+    } else if (game.soloist >= 0 && before.soloist < 0) {
       announce('${seats.does(game.soloist, 'play')} single!');
     } else if (opened) {
       announce(
@@ -501,6 +513,8 @@ class GameController extends TableController {
     if (game.tricksDone > before.tricks) resting = game.lastTrick;
     if (game.pairSeat >= 0 && before.pairSeat < 0) showingPair = true;
     react(before);
+    // Otherwise the last cards have to leave the table first.
+    if (move.act == Act.close) handSound();
     _save();
     notifyListeners();
   }
@@ -517,9 +531,10 @@ class Snapshot {
       tricks = g.tricksDone,
       trumpOpen = g.trumpOpen,
       pairSeat = g.pairSeat,
-      stake = g.stake;
+      stake = g.stake,
+      hands = g.history.length;
   final Phase phase;
-  final int actor, stock, soloist, played, tricks, pairSeat, stake;
+  final int actor, stock, soloist, played, tricks, pairSeat, stake, hands;
   final bool trumpOpen;
 }
 
