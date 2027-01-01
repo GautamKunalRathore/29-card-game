@@ -397,12 +397,12 @@ class Shown extends StatelessWidget {
       ],
       title: 'Trump is ${trump.label}',
       text: [
-        if (by >= 0) '${c.seats.does(by, 'show')} it.',
+        by >= 0 ? '${c.seats.does(by, 'show')} it.' : 'Nobody showed it.',
         if (seventh != null)
           '${g.bidder == _you ? 'Your' : "${c.seats.name(g.bidder)}'s"} '
               '7th card was the ${seventh.spoken}'
         else if (by < 0)
-          'It counts from now on',
+          'It counts for the last round',
       ].join(' '),
       color: Palette.us,
     );

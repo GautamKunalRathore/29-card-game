@@ -305,9 +305,9 @@ const _rules = [
   ),
   (
     'If nobody shows it',
-    'If trump is still hidden after 8 rounds, the hand is cancelled and '
-        "nobody scores. A 7th card shows itself when it is the bidder's "
-        'last card.',
+    'If trump is still hidden after 7 rounds, it turns over by itself and '
+        'counts for the last round, so any trump among the last cards can '
+        'win it.',
   ),
   (
     'Single hand',

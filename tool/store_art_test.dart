@@ -217,7 +217,7 @@ void main() {
     (s) => table(
       s,
       (g) => midTrick(g) && g.bidder == 2 && g.points[0] > 2,
-      from: 2,
+      from: 30,
     ),
   );
   screen(
@@ -230,7 +230,7 @@ void main() {
           g.bidder == 0 &&
           g.bid > 17 &&
           g.maxBid - g.points[1] >= g.goalWithPair(0),
-      from: 207,
+      from: 60,
     ),
     settings: look(LookPreset.palace),
     then: (tester) async {
@@ -241,7 +241,7 @@ void main() {
   screen(
     '3_midnight',
     (s) =>
-        table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen, from: 7),
+        table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen, from: 60),
     settings: look(LookPreset.midnight),
   );
   screen(
@@ -250,7 +250,7 @@ void main() {
       s,
       (g) =>
           scored(g) && g.actor == 0 && g.phase == Phase.bidding && g.bid >= 17,
-      from: 11,
+      from: 18,
     ),
     settings: look(LookPreset.heirloom),
   );
@@ -258,7 +258,7 @@ void main() {
   screen(
     '6_upright',
     (s) =>
-        table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen, from: 7),
+        table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen, from: 60),
     settings: look(LookPreset.club),
     upright: true,
   );

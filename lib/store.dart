@@ -230,7 +230,18 @@ class Store extends ChangeNotifier {
   bool get fourColours => _flag('fourColours', fallback: false);
   set fourColours(bool v) => _setFlag('fourColours', v);
 
-  Rules get rules => Rules(
+  Rules get rules {
+    final r = _rules;
+    // The rule book was chosen before this rule existed.
+    final book = r.copyWith(lastOpens: false);
+    return !_prefs.containsKey('ruleLastOpens') &&
+            book == RulePreset.ruleBook.rules
+        ? book
+        : r;
+  }
+
+  Rules get _rules => Rules(
+    lastOpens: _flag('ruleLastOpens', fallback: true),
     pair: _flag('rulePair', fallback: true),
     doubling: _flag('ruleDoubling', fallback: true),
     dealerMustBid: _flag('ruleDealer', fallback: false),
@@ -274,6 +285,7 @@ class Store extends ChangeNotifier {
       ..setBool('ruleDealer', r.dealerMustBid)
       ..setBool('ruleLastTrick', r.lastTrickPoint)
       ..setBool('ruleSeventh', r.seventh)
+      ..setBool('ruleLastOpens', r.lastOpens)
       ..setBool('ruleSingle', r.single)
       ..setBool('ruleHighBids', r.highBids)
       ..setBool('ruleHalf', r.halfPenalty)

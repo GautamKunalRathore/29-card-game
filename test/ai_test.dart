@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twentynine/engine/ai.dart';
 import 'package:twentynine/engine/cards.dart';
 import 'package:twentynine/engine/game.dart';
+import 'package:twentynine/engine/move.dart';
 
 void main() {
   test('computer never uses cards it cannot see', () {
@@ -30,6 +31,93 @@ void main() {
       }
       driver.act(g);
     }
+  });
+
+  group('trump, when out of the suit led,', () {
+    List<PlayingCard> cards(String s) =>
+        s.split(' ').map(PlayingCard.parse).toList();
+
+    /// Seat 3 is last and has no spade. Seats 0 to 2 have played [trick].
+    Game last(String trick, String mine, {int bidder = 0}) {
+      final played = cards(trick), own = cards(mine);
+      final rest = [
+        for (final c in PlayingCard.deck)
+          if (!played.contains(c) && !own.contains(c)) c,
+      ]..shuffle(Random(4));
+      final n = own.length - 1;
+      return Game(dealer: 3, random: Random(1))
+        ..hands = [
+          for (var s = 0; s < 3; s++) rest.sublist(s * n, s * n + n),
+          own,
+        ]
+        ..stock = []
+        ..phase = Phase.playing
+        ..bidder = bidder
+        ..bid = 18
+        ..goal = 18
+        ..trump = Suit.hearts
+        ..tricksDone = 8 - own.length
+        ..trick = [for (final (s, c) in played.indexed) Play(s, c, false)]
+        // What was played before, so that the cards add up.
+        ..playedMask = [
+          ...played,
+          ...rest.skip(3 * n),
+        ].fold(0, (m, c) => m | c.bit)
+        ..actor = 3;
+    }
+
+    const mine = '8H KH 10D 7D 9C 8C';
+    Iterable<Move> tries(Difficulty level, Game g) => [
+      for (var i = 0; i < 40; i++) Ai(level, Random(i)).decide(g),
+    ];
+    // Seat 1, the partner of seat 3, wins the first and loses the second.
+    const ours = '9S JS 8S', theirs = 'JS 7S 9S';
+
+    test('medium always shows it', () {
+      for (final trick in [ours, theirs, '8S 7S QS']) {
+        expect(
+          tries(Difficulty.medium, last(trick, mine)).map((m) => m.act),
+          everyElement(Act.open),
+        );
+      }
+    });
+
+    test('hard shows it for points, and feeds a round its partner has', () {
+      expect(
+        tries(Difficulty.hard, last(theirs, mine)).map((m) => m.act),
+        everyElement(Act.open),
+      );
+      for (final m in tries(Difficulty.hard, last(ours, mine))) {
+        expect(m.act, Act.play);
+        expect(m.card.points, greaterThan(0));
+      }
+    });
+
+    test('easy forgets it at times, but not more than twice', () {
+      final g = last(theirs, mine);
+      final shown = tries(
+        Difficulty.easy,
+        g,
+      ).where((m) => m.act == Act.open).length;
+      expect(shown, inInclusiveRange(5, 30));
+      for (var i = 0; i < 2; i++) {
+        g.tricks.add([
+          Play(0, PlayingCard.parse('QS'), false),
+          Play(3, PlayingCard.parse('7C'), false),
+        ]);
+      }
+      expect(
+        tries(Difficulty.easy, g).map((m) => m.act),
+        everyElement(Act.open),
+      );
+    });
+
+    test('a bidder without any trump left keeps quiet', () {
+      for (final level in [Difficulty.medium, Difficulty.hard]) {
+        final g = last(theirs, '10D 7D 9C 8C KC QD', bidder: 3);
+        expect(tries(level, g).map((m) => m.act), everyElement(Act.play));
+      }
+    });
   });
 
   /// Seat 0 has bid 16 and holds [mine]; [stock] is what they get next.

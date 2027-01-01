@@ -30,6 +30,7 @@ Rules randomRules(Random r) {
     singlePoints: any(const [3, 6, 8]),
     halfOfGoal: r.nextBool(),
     oneMore: r.nextBool(),
+    lastOpens: r.nextBool(),
   );
 }
 

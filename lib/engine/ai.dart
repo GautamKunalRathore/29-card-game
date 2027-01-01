@@ -5,9 +5,9 @@ import 'game.dart';
 import 'move.dart';
 
 enum Difficulty {
-  easy('Easy', 'Relaxed opponents who miss chances'),
-  medium('Medium', 'Solid all-round players'),
-  hard('Hard', 'Counts cards and plans ahead');
+  easy('Easy', 'Opponents miss chances to show trump and let you win some'),
+  medium('Medium', 'Opponents show trump whenever they are out of a suit'),
+  hard('Hard', 'Opponents count cards and show trump only when it pays');
 
   const Difficulty(this.label, this.blurb);
   final String label, blurb;
@@ -305,15 +305,35 @@ class Ai {
 
   /// The card to play, or null to open trump first.
   PlayingCard? _choosePlay(Game g) {
-    final legal = g.legalCards;
+    var legal = g.legalCards;
     if (legal.length == 1 && !g.canReveal) return legal.first;
-    if (_playSamples == 0) {
-      return _random.nextInt(5) == 0 && !g.canReveal
+    final me = g.actor;
+    if (level == Difficulty.easy) {
+      if (g.canReveal) return _instinct(g, mayOpen: !_forgetsTrump(g));
+      return _random.nextInt(5) == 0
           ? legal[_random.nextInt(legal.length)]
           : _instinct(g);
     }
-    final me = g.actor;
-    final options = <PlayingCard?>[if (g.canReveal) null, ...legal];
+    var mayOpen = g.canReveal;
+    if (mayOpen && _cannotTrump(g)) mayOpen = false;
+    if (level == Difficulty.medium) {
+      if (mayOpen) return null;
+    } else if (_partnerHasIt(g)) {
+      // The trick is won already: keep trump back and add points to it.
+      mayOpen = false;
+      final gifts = [
+        for (final c in legal)
+          if (c.points == 1 || c.points == 2)
+            if (!_knownTrump(g, c)) c,
+      ];
+      if (gifts.isNotEmpty) legal = gifts;
+    } else if (mayOpen && g.trick.length == 3 && g.pot >= 2) {
+      // Last to play with real points on the table. In test matches this does
+      // as well as thinking it over, and nobody wonders why it let them go.
+      return null;
+    }
+    final options = <PlayingCard?>[if (mayOpen) null, ...legal];
+    if (options.length == 1) return options.single;
     final totals = List.filled(options.length, 0.0);
     for (var i = 0; i < _playSamples; i++) {
       final world = imagine(g, me);
@@ -327,6 +347,33 @@ class Ai {
     }
     return options[totals.indexOf(totals.reduce(max))];
   }
+
+  /// Whether a relaxed player misses this chance to show trump. It happens
+  /// once or twice in a hand and never again after that.
+  bool _forgetsTrump(Game g) {
+    var missed = 0;
+    for (final trick in g.tricks) {
+      final led = trick.first.card.suit;
+      for (final p in trick) {
+        if (p.seat == g.actor && p.card.suit != led && !p.trumpActive) missed++;
+      }
+    }
+    return missed < 2 && _random.nextInt(5) < 3;
+  }
+
+  /// Whether the bidder, who knows trump, has none left. Showing it would only
+  /// help the others.
+  bool _cannotTrump(Game g) =>
+      g.actor == g.bidder && !g.owned(g.actor).any((c) => c.suit == g.trump);
+
+  bool _knownTrump(Game g, PlayingCard c) =>
+      (g.trumpOpen || g.actor == g.bidder) && c.suit == g.trump;
+
+  /// Whether nobody can take this trick from partner any more.
+  bool _partnerHasIt(Game g) =>
+      g.soloist < 0 &&
+      g.trick.length == 3 &&
+      teamOf(g.winning(g.trick).seat) == teamOf(g.actor);
 
   double _value(Game sim, int team) {
     if (sim.phase == Phase.voided) return 0;
@@ -344,7 +391,7 @@ class Ai {
   }
 
   /// Quick rule-of-thumb play using only what the acting seat can see.
-  PlayingCard? _instinct(Game g) {
+  PlayingCard? _instinct(Game g, {bool mayOpen = true}) {
     final me = g.actor;
     final legal = g.legalCards;
     if (g.soloist >= 0) return _instinctSingle(g, legal);
@@ -356,10 +403,9 @@ class Ai {
     final safe =
         partnerWinning &&
         (last || _isBoss(g, me, best.card) || best.card.points == 3);
-    if (g.canReveal && !safe) {
+    if (g.canReveal && mayOpen && !safe) {
       // Opening trump helps when there is something to win.
-      final pot = g.trick.fold(0, (sum, p) => sum + p.card.points);
-      if (pot > 0 || me != g.bidder) return null;
+      if (g.pot > 0 || me != g.bidder) return null;
     }
     if (safe) {
       // Give partner points, but keep Jacks that will win on their own.

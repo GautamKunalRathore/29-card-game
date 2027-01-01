@@ -21,7 +21,7 @@ The Indian card game 29 for Android. Offline, free, no ads, no tracking. Play wi
 - The score is kept on cards, as at a real table: red hearts for points won, black spades for points lost
 - See who took every round and what it was worth
 - Close a round as soon as its result is certain, instead of playing the last cards
-- House rules for the way your region plays, under Settings: start from Bangladesh, West Bengal, Uttar Pradesh or the rule book, then change any of 22 rules
+- House rules for the way your region plays, under Settings: start from Bangladesh, West Bengal, Uttar Pradesh or the rule book, then change any of 23 rules
 
 ## Rules used
 
@@ -31,7 +31,7 @@ Regional rules differ. These are the defaults, and [the table below](#house-rule
 - If any of the four players has no J, 9, A or 10 among their eight cards, the cards are thrown in.
 - Bids from 16 to 29 on the first four cards. The holder can match a raise. If all pass, the cards are thrown in.
 - The bidder picks a trump suit in secret and keeps all eight cards. Or they let their 7th card decide: it lies face down after the second deal and returns to their hand when trump is shown. If the bidder then holds no J, 9, A or 10 of trump, counting the 7th card itself, the cards are thrown in.
-- A player who can't follow suit may show trump, and must then play a trump if able. If nobody shows it in eight rounds, the hand is cancelled.
+- A player who can't follow suit may show trump, and must then play a trump if able. If nobody has after seven rounds, it turns over by itself and counts for the last one.
 - Double (2 points) and redouble (4 points) before the second deal.
 - Single hand: before the first lead, anyone with at least one card that could lose may play alone, without trump or doubling. Their partner sits out and they lead. All eight rounds win 3 points, the first lost round costs 3.
 - Pair: a player who holds King and Queen of trump may show them on their turn, once trump is shown and their team has won a round since. That lowers the bid by 4 for the bidders (never below 16) or raises it by 4 against them (never above 29).
@@ -64,6 +64,7 @@ A match keeps the rules it began with. At a table with friends the host's rules 
 | 7th card trump | Yes | No |
 | 7th card trump needs | 1 point of its suit in all 8 cards | 1 more besides the 7th card, or nothing |
 | King and Queen pair | Moves the bid by 4 | No pair |
+| Nobody shows trump | It turns over for the last round | The hand is cancelled |
 | Whoever shows trump | Must play one | May play any card |
 | Bidder leads trump before it is shown | Allowed | Not allowed |
 | Single hand | Yes | No |

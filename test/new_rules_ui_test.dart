@@ -227,24 +227,55 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('a hand nobody opened trump in is cancelled quietly', (
+  testWidgets('trump nobody showed turns over for the last round', (
     tester,
   ) async {
-    final audio = RecordingAudio();
-    final store = await testStore();
+    List<PlayingCard> two(String s) =>
+        s.split(' ').map(PlayingCard.parse).toList();
+    // Everybody could follow suit for seven rounds.
     final g = Game(dealer: 3, random: Random(1))
-      ..hands = [
-        for (final c in ['7H', '8H', '9H', 'QH']) [PlayingCard.parse(c)],
-      ]
+      ..hands = [two('7H 7S'), two('8H KC'), two('9H QC'), two('QH AC')]
       ..stock = []
       ..phase = Phase.playing
       ..bidder = 1
       ..bid = 17
       ..goal = 17
       ..trump = Suit.spades
-      ..tricksDone = 7
+      ..tricksDone = 6
       ..leader = 0
       ..actor = 0;
+    await show(tester, g, think: thinkInline);
+    await tester.tap(find.byKey(ValueKey(PlayingCard.parse('7H').id)));
+    await wait(tester, find.text('Trump is Spades'));
+    expect((g.tricksDone, g.trumpOpen), (7, true));
+    expect(find.textContaining('Nobody showed it.'), findsOneWidget);
+    // The last cards play themselves, and the 7 of trump takes them.
+    for (var i = 0; i < 12 && g.phase == Phase.playing; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect((g.lastWinner, g.history.length), (0, 1));
+    await close(tester);
+  });
+
+  testWidgets('a hand nobody opened trump in is cancelled quietly', (
+    tester,
+  ) async {
+    final audio = RecordingAudio();
+    final store = await testStore();
+    final g =
+        Game(dealer: 3, random: Random(1), rules: const Rules(lastOpens: false))
+          ..hands = [
+            for (final c in ['7H', '8H', '9H', 'QH']) [PlayingCard.parse(c)],
+          ]
+          ..stock = []
+          ..phase = Phase.playing
+          ..bidder = 1
+          ..bid = 17
+          ..goal = 17
+          ..trump = Suit.spades
+          ..tricksDone = 7
+          ..leader = 0
+          ..actor = 0;
     final c = GameController(g, store, think: thinkInline, audio: audio);
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(seconds: 1));

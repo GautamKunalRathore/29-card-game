@@ -55,7 +55,7 @@ SOUNDS LIKE A REAL TABLE
 LEARN AS YOU PLAY
 • Six short lessons teach the game from scratch
 • Tap the light bulb when you are not sure what to play
-• Easy, Medium and Hard opponents
+• Easy opponents let chances go, Medium ones always ask for trump, Hard ones show it only when it pays
 
 Your match saves itself, so you can stop and continue at any time. No sign-up, and nothing about you goes to a server.
 

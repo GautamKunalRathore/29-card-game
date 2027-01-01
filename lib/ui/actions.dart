@@ -225,7 +225,7 @@ class _ActionAreaState extends State<ActionArea> {
     }
     if (g.canReveal) {
       return _side
-          ? 'No ${g.ledSuit!.label}. Play a card, or'
+          ? 'No ${g.ledSuit!.label}.\nAny card, or'
           : 'You have no ${g.ledSuit!.label}. Play a card, or';
     }
     if (g.soloist == _you) {

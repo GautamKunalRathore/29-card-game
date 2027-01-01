@@ -227,7 +227,13 @@ abstract class TableController extends ChangeNotifier {
       case Act.single:
         return Hint(answer('play single'));
       case Act.open:
-        return const Hint('Hint: show trump');
+        final pot = now.pot;
+        final ours = teamOf(now.winning(now.trick).seat) == teamOf(you);
+        return Hint(
+          pot == 0 || ours
+              ? 'Hint: show trump'
+              : 'Hint: show trump, there ${pot == 1 ? 'is 1 point' : 'are $pot points'} to win',
+        );
       case Act.pair:
         return const Hint('Hint: show your pair');
       case Act.close:

@@ -300,14 +300,40 @@ void main() {
         ..play(c('QH'));
       expect(g.lastWinner, 2);
     });
+    test('trump nobody asked for opens before the last round', () {
+      for (final hidden in [true, false]) {
+        final g = table(
+          [hidden ? '7H' : '7H 7S', '8H KC', '9H QC', 'QH AC'],
+          indicator: hidden ? '7S' : null,
+          trump: Suit.spades,
+        )..tricksDone = 6;
+        for (final code in ['7H', '8H', '9H']) {
+          g.play(c(code));
+        }
+        expect(g.trumpOpen, isFalse);
+        g.play(c('QH'));
+        expect((g.tricksDone, g.trumpOpen, g.actor), (7, true, 2));
+        expect(g.hands[0], [c('7S')]);
+        for (final code in ['QC', 'AC', '7S', 'KC']) {
+          g.play(c(code));
+        }
+        expect(g.lastWinner, 0);
+        expect(g.history, hasLength(1), reason: 'this hand counts');
+      }
+    });
     test('nobody asks for trump in eight rounds: the hand is cancelled', () {
-      final g = table(['7H', '8H', '9H', 'QH'], trump: Suit.spades)
-        ..tricksDone = 7
-        ..points = [10, 14]
-        ..play(c('7H'))
-        ..play(c('8H'))
-        ..play(c('9H'))
-        ..play(c('QH'));
+      final g =
+          table(
+              ['7H', '8H', '9H', 'QH'],
+              trump: Suit.spades,
+              rules: const Rules(lastOpens: false),
+            )
+            ..tricksDone = 7
+            ..points = [10, 14]
+            ..play(c('7H'))
+            ..play(c('8H'))
+            ..play(c('9H'))
+            ..play(c('QH'));
       expect((g.phase, g.voidReason), (Phase.voided, VoidReason.neverOpened));
       expect(g.scores, [0, 0]);
       expect(g.history, isEmpty);

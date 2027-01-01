@@ -565,6 +565,9 @@ class Game {
 
   // ------------------------------------------------------------------- play
 
+  /// Points on the table in the trick being played.
+  int get pot => trick.fold(0, (sum, p) => sum + p.card.points);
+
   Suit? get ledSuit => trick.isEmpty ? null : trick.first.card.suit;
 
   bool _has(int seat, Suit suit) => hands[seat].any((c) => c.suit == suit);
@@ -649,6 +652,13 @@ class Game {
       actor = _following(actor);
     } else {
       _finishTrick();
+    }
+    if (rules.lastOpens &&
+        phase == Phase.playing &&
+        soloist < 0 &&
+        tricksDone == 7 &&
+        !trumpOpen) {
+      _open();
     }
     // When the seventh card is the bidder's last card, it opens by itself.
     if (phase == Phase.playing && actor == bidder && hands[bidder].isEmpty) {

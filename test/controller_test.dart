@@ -25,7 +25,8 @@ Game playing(
   required int bidder,
   required int leader,
   int tricksDone = 0,
-}) => Game(dealer: 3, random: Random(1))
+  Rules rules = const Rules(),
+}) => Game(dealer: 3, random: Random(1), rules: rules)
   ..hands = [for (final h in hands) cards(h)]
   ..stock = []
   ..phase = Phase.playing
@@ -58,6 +59,7 @@ void main() {
         bidder: 1,
         leader: 3,
         tricksDone: 7,
+        rules: const Rules(lastOpens: false),
       ),
       await testStore(),
     );
@@ -88,6 +90,7 @@ void main() {
         bidder: 1,
         leader: 3,
         tricksDone: 7,
+        rules: const Rules(lastOpens: false),
       ),
       await testStore(),
     );

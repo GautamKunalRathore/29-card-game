@@ -29,6 +29,7 @@ List<String> ruleNotes(Rules r) {
           ? 'The 7th card needs no point of its suit'
           : 'The 7th card needs another point of its suit',
     if (!r.pair) 'No King and Queen pair',
+    if (!r.lastOpens) 'The hand is cancelled if nobody shows trump',
     if (!r.openerTrumps) 'Whoever shows trump may play any card',
     if (r.trumpWaits) "The bidder can't lead trump before it is shown",
     if (!r.single)
@@ -339,6 +340,14 @@ class RulesScreen extends StatelessWidget {
         detail: 'Showing it moves the bid by 4, but not below ${r.minBid}',
         value: r.pair,
         onChanged: (v) => set(r.copyWith(pair: v)),
+      ),
+      Toggle(
+        'Trump always comes out',
+        detail: r.lastOpens
+            ? 'If nobody shows it, it turns over for the last round'
+            : 'If nobody shows it, the hand is cancelled',
+        value: r.lastOpens,
+        onChanged: (v) => set(r.copyWith(lastOpens: v)),
       ),
       Toggle(
         'Show it, play it',

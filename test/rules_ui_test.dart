@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twentynine/controller.dart';
 import 'package:twentynine/engine/game.dart';
 import 'package:twentynine/store.dart';
@@ -41,6 +42,7 @@ const _changes = [
   Rules(singlePoints: 8),
   Rules(halfOfGoal: true),
   Rules(oneMore: true),
+  Rules(lastOpens: false),
 ];
 
 void main() {
@@ -116,6 +118,10 @@ void main() {
     store.rules = RulePreset.usual.rules;
     expect(store.myRules, mine);
     expect((await testStore()).myRules, isNull);
+    // The rule book chosen before trump could open by itself is still that.
+    (await testStore()).rules = RulePreset.ruleBook.rules;
+    await (await SharedPreferences.getInstance()).remove('ruleLastOpens');
+    expect((await Store.open()).rules.preset, RulePreset.ruleBook);
     // One switch used to stand for both checks of points.
     final off = await testStore({'rulesVersion': 1, 'ruleMinPoints': 'off'});
     expect(off.rules.seventhPoint, SeventhPoint.off);

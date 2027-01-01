@@ -44,6 +44,7 @@ class Rules {
     this.singlePoints = 3,
     this.halfOfGoal = false,
     this.oneMore = false,
+    this.lastOpens = true,
   });
 
   /// King and Queen of trump move the target by four.
@@ -113,6 +114,10 @@ class Rules {
   /// [sweep] and [halfPenalty] add one point instead of doubling.
   final bool oneMore;
 
+  /// Trump nobody asked for is opened for the last trick. Otherwise such a
+  /// hand is cancelled.
+  final bool lastOpens;
+
   static const highBid = 21;
 
   /// Where [seat] is at the table: 0 is you, 1 right, 2 opposite, 3 left.
@@ -142,6 +147,7 @@ class Rules {
     int? singlePoints,
     bool? halfOfGoal,
     bool? oneMore,
+    bool? lastOpens,
   }) => Rules(
     pair: pair ?? this.pair,
     doubling: doubling ?? this.doubling,
@@ -165,6 +171,7 @@ class Rules {
     singlePoints: singlePoints ?? this.singlePoints,
     halfOfGoal: halfOfGoal ?? this.halfOfGoal,
     oneMore: oneMore ?? this.oneMore,
+    lastOpens: lastOpens ?? this.lastOpens,
   );
 
   List<Object> toJson() => [
@@ -190,6 +197,7 @@ class Rules {
     singlePoints,
     halfOfGoal,
     oneMore,
+    lastOpens,
   ];
 
   /// Reads the rules of a saved match. Older versions saved fewer of them,
@@ -220,6 +228,8 @@ class Rules {
       singlePoints: at(19, 3),
       halfOfGoal: at(20, false),
       oneMore: at(21, false),
+      // This only saves hands which would not have counted at all.
+      lastOpens: at(22, true),
     );
   }
 
@@ -275,6 +285,7 @@ enum RulePreset {
       minBid: 15,
       dealerMustBid: true,
       openerTrumps: false,
+      lastOpens: false,
       lastTrickPoint: false,
       sweep: false,
       halfPenalty: false,
