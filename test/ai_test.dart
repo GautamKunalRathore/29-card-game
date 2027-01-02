@@ -93,6 +93,36 @@ void main() {
       }
     });
 
+    /// The same once trump is open.
+    Game open(String trick, String mine) => last(trick, mine)..trumpOpen = true;
+    bool trumps(Move m) => m.act == Act.play && m.card.suit == Suit.hearts;
+
+    test('once it is open, medium and hard take rounds with it', () {
+      for (final level in [Difficulty.medium, Difficulty.hard]) {
+        expect(tries(level, open(theirs, mine)).every(trumps), isTrue);
+      }
+      expect(
+        tries(Difficulty.medium, open('8S 7S QS', mine)).every(trumps),
+        isTrue,
+      );
+    });
+
+    test('in the middle of a round, hard goes for points as well', () {
+      final g = last(theirs, mine);
+      final early = g
+        ..trick.removeLast()
+        ..trick.removeAt(0)
+        ..trick[0] = Play(2, PlayingCard.parse('9S'), false)
+        ..hands[0].add(PlayingCard.parse('JS'))
+        ..hands[1].add(PlayingCard.parse('7S'))
+        ..playedMask &=
+            ~(PlayingCard.parse('JS').bit | PlayingCard.parse('7S').bit);
+      expect(
+        tries(Difficulty.hard, early).map((m) => m.act),
+        everyElement(Act.open),
+      );
+    });
+
     test('easy forgets it at times, but not more than twice', () {
       final g = last(theirs, mine);
       final shown = tries(
@@ -100,10 +130,11 @@ void main() {
         g,
       ).where((m) => m.act == Act.open).length;
       expect(shown, inInclusiveRange(5, 30));
-      for (var i = 0; i < 2; i++) {
+      // Once by each of the two opponents, which is enough for this hand.
+      for (final seat in [1, 3]) {
         g.tricks.add([
           Play(0, PlayingCard.parse('QS'), false),
-          Play(3, PlayingCard.parse('7C'), false),
+          Play(seat, PlayingCard.parse('7C'), false),
         ]);
       }
       expect(
@@ -113,9 +144,13 @@ void main() {
     });
 
     test('a bidder without any trump left keeps quiet', () {
-      for (final level in [Difficulty.medium, Difficulty.hard]) {
+      // Except on medium, which always shows it.
+      for (final (level, act) in [
+        (Difficulty.medium, Act.open),
+        (Difficulty.hard, Act.play),
+      ]) {
         final g = last(theirs, '10D 7D 9C 8C KC QD', bidder: 3);
-        expect(tries(level, g).map((m) => m.act), everyElement(Act.play));
+        expect(tries(level, g).map((m) => m.act), everyElement(act));
       }
     });
   });

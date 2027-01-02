@@ -124,21 +124,40 @@ void main() {
     });
     test('waits while a pair could change the bid', () {
       const pair = ['7D 8C QC', 'KH QH 8D', 'QD 9C 8S', 'JD 7C 7S'];
-      expect(_table(pair, points: [18, 2]).closing, isNull);
-      expect(_table(pair, points: [22, 2]).closing!.delta, 1);
+      const wait = Rules(pairWaits: true);
+      expect(_table(pair, points: [18, 2], rules: wait).closing, isNull);
+      final enough = _table(pair, points: [22, 2], rules: wait);
+      expect(enough.closing!.delta, 1);
+      // If it is shown together with trump, there is none any more.
+      expect(_table(pair, points: [18, 2]).closing!.delta, 1);
       // Whoever holds one of the two knows better.
       const known = ['7D KH QC', '8C QH 8D', 'QD 9C 8S', 'JD 7C 7S'];
-      expect(_table(known, points: [18, 2]).closing!.delta, 1);
+      final knows = _table(known, points: [18, 2], rules: wait);
+      expect(knows.closing!.delta, 1);
       // So does everybody once the two are known not to be together.
-      final voids = _table(pair, points: [18, 2])..voids = [0, 2, 0, 2];
+      final voids = _table(pair, points: [18, 2], rules: wait)
+        ..voids = [0, 2, 0, 2];
       expect(voids.closing!.delta, 1);
       const off = Rules(pair: false);
       expect(_table(pair, points: [18, 2], rules: off).closing!.delta, 1);
     });
-    test('needs an open trump, and at least two cards each', () {
-      final g = _table(open, points: [18, 2])..trumpOpen = false;
-      expect(g.closing, isNull);
-      expect(g.closeRound, throwsA(isA<IllegalMove>()));
+    test('with trump hidden, a pair may come, and trump must come', () {
+      expect(
+        (_table(open, points: [18, 2])..trumpOpen = false).closing,
+        isNull,
+        reason: 'the defenders may have the pair',
+      );
+      final g = _table(open, points: [22, 2])..trumpOpen = false;
+      expect(g.closing!.delta, 1);
+      const cancels = Rules(lastOpens: false);
+      final off = _table(open, points: [22, 2], rules: cancels)
+        ..trumpOpen = false;
+      expect(off.closing, isNull);
+      expect(off.closeRound, throwsA(isA<IllegalMove>()));
+      g.closeRound();
+      expect((g.trumpOpen, g.scores[0]), (true, 1));
+    });
+    test('needs at least two cards each', () {
       final last = _table(['7D', '9D', 'QD', 'JD'], points: [18, 2]);
       expect(last.closing, isNull);
       final single = _table(open, points: [18, 2])..soloist = 0;

@@ -22,11 +22,11 @@ Every deal is a plain random shuffle, and the computer players never see your ca
 
 PLAYED THE WAY YOU KNOW IT
 • Choose trump in secret, or let your 7th card decide
-• Show King and Queen of trump: 4 off your bid, or 4 on top of theirs
+• King and Queen of trump show themselves: 4 off your bid, or 4 on top of theirs
 • No points in your eight cards? The next player deals
 • 28 points in the cards and 1 for the last round
 • All 8 rounds win double, less than half your bid costs double
-• Bid made? Close the round and deal the next one
+• Bid made and nothing left to win? Fast forward to the next hand
 • Play single: alone, no trump, all 8 rounds for 3 points
 • The score is kept on cards: red hearts when you win, black spades when you lose
 • Trump always in sight in its corner, and who took each round along the top

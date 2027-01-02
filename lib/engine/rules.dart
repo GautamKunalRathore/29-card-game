@@ -45,6 +45,7 @@ class Rules {
     this.halfOfGoal = false,
     this.oneMore = false,
     this.lastOpens = true,
+    this.pairWaits = false,
   });
 
   /// King and Queen of trump move the target by four.
@@ -118,6 +119,10 @@ class Rules {
   /// hand is cancelled.
   final bool lastOpens;
 
+  /// A pair is shown once its side has won a round after trump was opened,
+  /// instead of together with trump.
+  final bool pairWaits;
+
   static const highBid = 21;
 
   /// Where [seat] is at the table: 0 is you, 1 right, 2 opposite, 3 left.
@@ -148,6 +153,7 @@ class Rules {
     bool? halfOfGoal,
     bool? oneMore,
     bool? lastOpens,
+    bool? pairWaits,
   }) => Rules(
     pair: pair ?? this.pair,
     doubling: doubling ?? this.doubling,
@@ -172,6 +178,7 @@ class Rules {
     halfOfGoal: halfOfGoal ?? this.halfOfGoal,
     oneMore: oneMore ?? this.oneMore,
     lastOpens: lastOpens ?? this.lastOpens,
+    pairWaits: pairWaits ?? this.pairWaits,
   );
 
   List<Object> toJson() => [
@@ -198,6 +205,7 @@ class Rules {
     halfOfGoal,
     oneMore,
     lastOpens,
+    pairWaits,
   ];
 
   /// Reads the rules of a saved match. Older versions saved fewer of them,
@@ -228,8 +236,9 @@ class Rules {
       singlePoints: at(19, 3),
       halfOfGoal: at(20, false),
       oneMore: at(21, false),
-      // This only saves hands which would not have counted at all.
+      // These two only make a match easier to follow, so they apply at once.
       lastOpens: at(22, true),
+      pairWaits: at(23, false),
     );
   }
 
@@ -286,6 +295,7 @@ enum RulePreset {
       dealerMustBid: true,
       openerTrumps: false,
       lastOpens: false,
+      pairWaits: true,
       lastTrickPoint: false,
       sweep: false,
       halfPenalty: false,

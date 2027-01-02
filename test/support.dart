@@ -44,6 +44,13 @@ Game reach(
   }
 }
 
+/// Whether a pair comes out if you show trump now. [holder] is who has it.
+bool pairComes(Game g, [int? holder]) {
+  if (g.actor != 0 || !g.canReveal) return false;
+  final seat = (g.copy(Random(0))..revealTrump()).pairSeat;
+  return holder == null ? seat >= 0 : seat == holder;
+}
+
 Future<void> loadFonts() async {
   final manifest =
       jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
@@ -106,13 +113,7 @@ Future<void> playUntil(
     if (find.textContaining(until).evaluate().isNotEmpty) return;
     if (orStopAt != null && find.text(orStopAt).evaluate().isNotEmpty) return;
     Finder? target;
-    for (final label in [
-      'Next hand',
-      'Deal again',
-      'No',
-      'Show trump',
-      'Show pair',
-    ]) {
+    for (final label in ['Next hand', 'Deal again', 'No', 'Show trump']) {
       final f = find.text(label);
       if (f.evaluate().isNotEmpty) target = f;
     }

@@ -4,14 +4,13 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twentynine/engine/cards.dart';
 import 'package:twentynine/engine/game.dart';
-import 'package:twentynine/engine/move.dart';
 
 import 'dice.dart';
 
 /// Plays random legal matches, checking invariants and save/load each step.
 void randomMatches(int shard) {
   test('random matches keep every invariant ($shard)', () {
-    var singles = 0, asked = 0, pairs = 0, misdeals = 0, closed = 0;
+    var singles = 0, pairs = 0, misdeals = 0, closed = 0;
     // The usual rules, those of version 1.4, and twice whatever comes up.
     Rules rules(Random r) => switch (shard) {
       0 => const Rules(),
@@ -59,9 +58,7 @@ void randomMatches(int shard) {
               expect(g.closeRound, throwsA(isA<IllegalMove>()));
             }
             expect(g.legalCards, isNotEmpty);
-            final move = randomMove(g, r);
-            if (move.act == Act.pair) asked++;
-            move.apply(g);
+            randomMove(g, r).apply(g);
           case Phase.voided:
             if (g.misdeal) misdeals++;
             final dealer = g.dealer;
@@ -123,7 +120,6 @@ void randomMatches(int shard) {
       expect(g.winner, isNotNull);
     }
     expect(singles, greaterThan(20));
-    expect(asked, greaterThan(0));
     expect(pairs, greaterThan(3));
     expect(closed, greaterThan(20));
     if (shard == 0) expect(misdeals, 0);

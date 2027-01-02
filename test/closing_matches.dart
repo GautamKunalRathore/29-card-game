@@ -19,7 +19,7 @@ void closingMatches({required bool anyRules}) {
     int playOut(Game g, Closing end) {
       final me = g.actor, sim = easy.imagine(g, me);
       while (sim.phase == Phase.playing) {
-        if (sim.canShowPair && r.nextBool()) sim.showPair();
+        if (sim.canReveal && r.nextBool()) sim.revealTrump();
         final legal = sim.legalCards;
         sim.play(legal[r.nextInt(legal.length)]);
       }

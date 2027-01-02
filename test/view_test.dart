@@ -80,8 +80,8 @@ void main() {
       // Everything a player may do, they may do on their own screen.
       expect(v.legalCards, g.legalCards);
       expect(
-        (v.canMatch, v.lowestBid, v.canReveal, v.canShowPair, v.mustTrump),
-        (g.canMatch, g.lowestBid, g.canReveal, g.canShowPair, g.mustTrump),
+        (v.canMatch, v.lowestBid, v.canReveal, v.pairSeat < 0, v.mustTrump),
+        (g.canMatch, g.lowestBid, g.canReveal, g.pairSeat < 0, g.mustTrump),
       );
       expect(v.worthSingle(0), g.worthSingle(me));
       expect(

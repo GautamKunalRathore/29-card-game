@@ -43,6 +43,7 @@ const _changes = [
   Rules(halfOfGoal: true),
   Rules(oneMore: true),
   Rules(lastOpens: false),
+  Rules(pairWaits: true),
 ];
 
 void main() {
@@ -120,8 +121,10 @@ void main() {
     expect((await testStore()).myRules, isNull);
     // The rule book chosen before trump could open by itself is still that.
     (await testStore()).rules = RulePreset.ruleBook.rules;
-    await (await SharedPreferences.getInstance()).remove('ruleLastOpens');
-    expect((await Store.open()).rules.preset, RulePreset.ruleBook);
+    for (final later in ['rulePairWaits', 'ruleLastOpens']) {
+      await (await SharedPreferences.getInstance()).remove(later);
+      expect((await Store.open()).rules.preset, RulePreset.ruleBook);
+    }
     // One switch used to stand for both checks of points.
     final off = await testStore({'rulesVersion': 1, 'ruleMinPoints': 'off'});
     expect(off.rules.seventhPoint, SeventhPoint.off);

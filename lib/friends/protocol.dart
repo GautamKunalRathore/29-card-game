@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 
 /// Phones can only play together when they speak the same version. Raise it
 /// with every change to the messages or to the rules of the game.
-const protocolVersion = 5;
+const protocolVersion = 6;
 
 /// Both sides call out this often, and hang up after this many silences.
 const heartbeat = Duration(seconds: 4);

@@ -76,10 +76,29 @@ void main() {
         },
   );
 
+  testWidgets('it is lit only when there is nothing left to play for', (
+    tester,
+  ) async {
+    Finder lit() => find.byIcon(Icons.fast_forward_rounded);
+    for (final size in const [Size(800, 360), Size(360, 720)]) {
+      for (final (state, bright) in [
+        (plain, true),
+        (rest, true),
+        (waives, false),
+        (theirs, false),
+      ]) {
+        await show(tester, state, size: size);
+        expect(find.text('Fast forward'), findsOneWidget);
+        expect(lit(), bright ? findsOneWidget : findsNothing);
+        await close(tester);
+      }
+    }
+  });
+
   testWidgets('one tap ends a hand that is already decided', (tester) async {
     final g = Game.fromJson(plain), end = g.closing!;
     final store = await show(tester, plain);
-    await tester.tap(find.text('Close round'));
+    await tester.tap(find.text('Fast forward'));
     await tester.pump();
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.byType(HandOver), findsOneWidget);
@@ -108,15 +127,15 @@ void main() {
       (theirs, 'could still end below half'),
     ]) {
       await show(tester, state);
-      await tester.tap(find.text('Close round'));
+      await tester.tap(find.text('Fast forward'));
       await tester.pumpAndSettle();
       expect(find.textContaining(text), findsOneWidget);
       await tester.tap(find.text('Play on'));
       await tester.pumpAndSettle();
       expect(find.byType(HandOver), findsNothing);
-      await tester.tap(find.text('Close round'));
+      await tester.tap(find.text('Fast forward'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Close round'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Fast forward'));
       await tester.pumpAndSettle();
       expect(find.byType(HandOver), findsOneWidget);
       expect(find.textContaining('instead of'), findsNothing);
@@ -127,9 +146,9 @@ void main() {
   testWidgets('in the middle of a round, its cards go back', (tester) async {
     final store = await show(tester, middle);
     final before = Game.fromJson(middle);
-    await tester.tap(find.text('Close round'));
+    await tester.tap(find.text('Fast forward'));
     await tester.pumpAndSettle();
-    final sure = find.widgetWithText(FilledButton, 'Close round');
+    final sure = find.widgetWithText(FilledButton, 'Fast forward');
     if (sure.evaluate().isNotEmpty) await tester.tap(sure);
     await tester.pumpAndSettle();
     expect(find.byType(HandOver), findsOneWidget);
@@ -145,7 +164,7 @@ void main() {
     await show(tester, plain, size: const Size(360, 760));
     await tester.tap(find.byTooltip('Hint'));
     await tester.pump();
-    expect(find.textContaining('Close the round'), findsOneWidget);
+    expect(find.textContaining('certain. Fast forward'), findsOneWidget);
     await close(tester);
   });
 
@@ -216,9 +235,9 @@ void main() {
     ) async {
       for (final state in [plain, waives, theirs, rest, middle]) {
         await show(tester, state, size: size, textScale: scale);
-        await tester.tap(find.text('Close round'));
+        await tester.tap(find.text('Fast forward'));
         await tester.pumpAndSettle();
-        final sure = find.widgetWithText(FilledButton, 'Close round');
+        final sure = find.widgetWithText(FilledButton, 'Fast forward');
         if (sure.evaluate().isNotEmpty) await tester.tap(sure);
         await tester.pumpAndSettle();
         expect(goOn().hitTestable(), findsOneWidget);

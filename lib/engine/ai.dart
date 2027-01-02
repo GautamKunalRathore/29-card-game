@@ -5,8 +5,8 @@ import 'game.dart';
 import 'move.dart';
 
 enum Difficulty {
-  easy('Easy', 'Opponents miss chances to show trump and let you win some'),
-  medium('Medium', 'Opponents show trump whenever they are out of a suit'),
+  easy('Easy', 'Opponents miss a chance or two to show trump in every hand'),
+  medium('Medium', 'Opponents show trump whenever they can and play to win'),
   hard('Hard', 'Opponents count cards and show trump only when it pays');
 
   const Difficulty(this.label, this.blurb);
@@ -77,7 +77,6 @@ class Ai {
       case Phase.single:
         return Move.single(yes: _wouldPlaySingle(g));
       case Phase.playing:
-        if (g.canShowPair) return const Move.pair();
         final card = _choosePlay(g);
         return card == null ? const Move.open() : Move.play(card);
       case Phase.voided || Phase.handOver || Phase.matchOver:
@@ -225,12 +224,21 @@ class Ai {
       known |= c.bit;
     }
     final need = [for (var s = 0; s < 4; s++) s == me ? 0 : g.hands[s].length];
-    final fixed = g.shownIndicator;
-    final pinned =
-        fixed != null && me != g.bidder && g.hands[g.bidder].contains(fixed);
-    if (pinned) {
-      known |= fixed.bit;
-      need[g.bidder]--;
+    // Cards that everybody has seen and that are still in a hand.
+    final shown = [
+      if (g.shownIndicator case final card?) (g.bidder, card),
+      if (g.pairSeat >= 0)
+        for (final rank in [PlayingCard.king, PlayingCard.queen])
+          (g.pairSeat, PlayingCard.of(g.trump!, rank)),
+    ];
+    final pinned = [
+      for (final (i, (seat, card)) in shown.indexed)
+        if (known & card.bit == 0 && shown.indexWhere((s) => s.$2 == card) == i)
+          (seat, card),
+    ];
+    for (final (seat, card) in pinned) {
+      known |= card.bit;
+      need[seat]--;
     }
     final pool = [
       for (final c in PlayingCard.deck)
@@ -250,7 +258,9 @@ class Ai {
       for (var s = 0; s < 4; s++) {
         if (s != me) sim.hands[s] = dealt[s];
       }
-      if (pinned) sim.hands[g.bidder].add(fixed);
+      for (final (seat, card) in pinned) {
+        sim.hands[seat].add(card);
+      }
       sim.stock = dealt[4];
       break;
     }
@@ -315,9 +325,19 @@ class Ai {
           : _instinct(g);
     }
     var mayOpen = g.canReveal;
-    if (mayOpen && _cannotTrump(g)) mayOpen = false;
+    final losing =
+        g.soloist < 0 &&
+        g.trick.isNotEmpty &&
+        teamOf(g.winning(g.trick).seat) != teamOf(me);
+    // Trumps that would take the trick from the other side.
+    final cuts = [
+      if (losing && g.trumpOpen && g.ledSuit != g.trump)
+        for (final c in legal)
+          if (c.suit == g.trump && _wins(g, c)) c,
+    ];
     if (level == Difficulty.medium) {
       if (mayOpen) return null;
+      if (cuts.isNotEmpty) legal = cuts;
     } else if (_partnerHasIt(g)) {
       // The trick is won already: keep trump back and add points to it.
       mayOpen = false;
@@ -327,10 +347,14 @@ class Ai {
             if (!_knownTrump(g, c)) c,
       ];
       if (gifts.isNotEmpty) legal = gifts;
-    } else if (mayOpen && g.trick.length == 3 && g.pot >= 2) {
-      // Last to play with real points on the table. In test matches this does
-      // as well as thinking it over, and nobody wonders why it let them go.
-      return null;
+    } else {
+      if (_cannotTrump(g)) mayOpen = false;
+      if (losing && g.pot > 0) {
+        // Letting points go looks like a mistake, and in test matches it is
+        // no better than taking them.
+        if (mayOpen) return null;
+        if (cuts.isNotEmpty) legal = cuts;
+      }
     }
     final options = <PlayingCard?>[if (mayOpen) null, ...legal];
     if (options.length == 1) return options.single;
@@ -348,14 +372,18 @@ class Ai {
     return options[totals.indexOf(totals.reduce(max))];
   }
 
-  /// Whether a relaxed player misses this chance to show trump. It happens
-  /// once or twice in a hand and never again after that.
+  /// Whether a relaxed player misses this chance to show trump. It happens to
+  /// them and their partner twice in a hand at most.
   bool _forgetsTrump(Game g) {
     var missed = 0;
-    for (final trick in g.tricks) {
+    for (final trick in [...g.tricks, if (g.trick.isNotEmpty) g.trick]) {
       final led = trick.first.card.suit;
       for (final p in trick) {
-        if (p.seat == g.actor && p.card.suit != led && !p.trumpActive) missed++;
+        if (teamOf(p.seat) == teamOf(g.actor) &&
+            p.card.suit != led &&
+            !p.trumpActive) {
+          missed++;
+        }
       }
     }
     return missed < 2 && _random.nextInt(5) < 3;
@@ -365,6 +393,10 @@ class Ai {
   /// help the others.
   bool _cannotTrump(Game g) =>
       g.actor == g.bidder && !g.owned(g.actor).any((c) => c.suit == g.trump);
+
+  /// Whether [c] would be the best card of the trick so far.
+  bool _wins(Game g, PlayingCard c) =>
+      g.winning([...g.trick, Play(g.actor, c, g.trumpOpen)]).seat == g.actor;
 
   bool _knownTrump(Game g, PlayingCard c) =>
       (g.trumpOpen || g.actor == g.bidder) && c.suit == g.trump;
@@ -416,7 +448,7 @@ class Ai {
     }
     final winners = [
       for (final c in legal)
-        if (g.winning([...g.trick, Play(me, c, g.trumpOpen)]).seat == me) c,
+        if (_wins(g, c)) c,
     ];
     if (winners.isNotEmpty) {
       if (last) return _pick(winners, (c) => c.points * 10 - c.strength);

@@ -598,6 +598,7 @@ class Game {
       voids[bidder] &= ~(1 << trump!.index);
       indicator = null;
     }
+    _showPair();
   }
 
   List<PlayingCard> get legalCards {
@@ -639,8 +640,6 @@ class Game {
   void play(PlayingCard card) {
     _require(legalCards.contains(card), 'Illegal card');
     if (phase == Phase.single) answerSingle(false);
-    // A pair is worth showing in any case, so forgetting it costs nothing.
-    if (isPairCard(card) && canShowPair) showPair();
     final led = ledSuit;
     if (led != null && card.suit != led) voids[actor] |= 1 << led.index;
     if (mustTrump && card.suit != trump) voids[actor] |= 1 << trump!.index;
@@ -692,7 +691,8 @@ class Game {
       return;
     }
     if (tricksDone == 8 && rules.lastTrickPoint) points[teamOf(winner)]++;
-    if (tricksDone == 8) _finishHand();
+    if (tricksDone == 8) return _finishHand();
+    if (rules.pairWaits) _showPair();
   }
 
   // ------------------------------------------------------------------- pair
@@ -710,25 +710,24 @@ class Game {
       ? max(minBid, goal - pairShift)
       : min(maxBid, goal + pairShift);
 
-  /// Whether the player to act may put King and Queen of trump on the table.
-  /// Trump must be open, their side must have won a round since, and it must
-  /// still change what the bidders need.
-  bool get canShowPair =>
-      phase == Phase.playing &&
-      rules.pair &&
-      soloist < 0 &&
-      trumpOpen &&
-      pairSeat < 0 &&
-      holdsPair(actor) &&
-      goalWithPair(teamOf(actor)) != goal &&
-      tricks.any(
-        (t) => t.last.trumpActive && teamOf(winning(t).seat) == teamOf(actor),
-      );
-
-  void showPair() {
-    _require(canShowPair, 'There is no pair to show');
-    goal = goalWithPair(teamOf(actor));
-    pairSeat = actor;
+  /// Puts King and Queen of trump on the table for whoever holds both, as soon
+  /// as trump is open. With [Rules.pairWaits] their side must have won a round
+  /// since. A pair that changes nothing stays in the hand.
+  void _showPair() {
+    if (!rules.pair || soloist >= 0 || !trumpOpen || pairSeat >= 0) return;
+    for (var seat = 0; seat < 4; seat++) {
+      final team = teamOf(seat), moved = goalWithPair(team);
+      if (!holdsPair(seat) || moved == goal) continue;
+      if (rules.pairWaits &&
+          !tricks.any(
+            (t) => t.last.trumpActive && teamOf(winning(t).seat) == team,
+          )) {
+        continue;
+      }
+      goal = moved;
+      pairSeat = seat;
+      return;
+    }
   }
 
   void _finishHand() {
@@ -764,7 +763,9 @@ class Game {
   Closing? get closing {
     // The last card of each player is played faster than it is given up.
     if (phase != Phase.playing || soloist >= 0) return null;
-    if (!trumpOpen || tricksDone > 6) return null;
+    if (tricksDone > 6) return null;
+    // Trump that may never come out could still cancel the hand.
+    if (!trumpOpen && !rules.lastOpens) return null;
     final team = teamOf(bidder), bidding = teamOf(actor) == team;
     final open = maxBid - points[0] - points[1];
     final rest = _takesTheRest;
@@ -797,7 +798,7 @@ class Game {
   /// Whether the player to act leads and wins every trick from here on,
   /// whoever holds the cards they cannot see.
   bool get _takesTheRest {
-    if (trick.isNotEmpty) return false;
+    if (trick.isNotEmpty || !trumpOpen) return false;
     final mine = hands[actor];
     final unseen = [
       for (final c in PlayingCard.deck)
@@ -818,6 +819,8 @@ class Game {
       return false;
     }
     if (!trumpOpen) return true;
+    // It would have been shown together with trump.
+    if (!rules.pairWaits) return false;
     final pair = [
       PlayingCard.of(trump!, PlayingCard.king),
       PlayingCard.of(trump!, PlayingCard.queen),
@@ -850,6 +853,8 @@ class Game {
     }
     trick = [];
     mustTrump = false;
+    // Everybody may see now what trump was.
+    if (!trumpOpen) _open();
     points[teamOf(bidder)] = result!.points;
     _record(bidder, bid, goal, result.points, result.delta, closed: true);
   }

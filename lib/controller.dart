@@ -128,8 +128,8 @@ abstract class TableController extends ChangeNotifier {
   bool get yourTurn => game.actor == you && _quietTable;
   bool get handFinished => game.actor < 0 && _quietTable;
 
-  /// Whether you hold King and Queen of a trump you know, and showing them
-  /// would still help.
+  /// Whether you hold King and Queen of a trump you know, and they will still
+  /// help once they are shown.
   bool get pairInWaiting =>
       game.rules.pair &&
       game.soloist < 0 &&
@@ -187,7 +187,7 @@ abstract class TableController extends ChangeNotifier {
   Future<void> askHint() async {
     if (!yourTurn || hintLoading) return;
     if (game.closing case final end? when !end.waives) {
-      hint = const Hint('Hint: the result is certain. Close the round');
+      hint = const Hint('Hint: the result is certain. Fast forward');
       return notifyListeners();
     }
     final asked = turn;
@@ -234,10 +234,8 @@ abstract class TableController extends ChangeNotifier {
               ? 'Hint: show trump'
               : 'Hint: show trump, there ${pot == 1 ? 'is 1 point' : 'are $pot points'} to win',
         );
-      case Act.pair:
-        return const Hint('Hint: show your pair');
       case Act.close:
-        return const Hint('Hint: close the round');
+        return const Hint('Hint: fast forward');
       case Act.play:
         final card = move.card;
         if (now.trick.isEmpty) {
@@ -495,12 +493,12 @@ class GameController extends TableController {
         resting = null;
         gathering = false;
         if (game.actor < 0) handSound();
-      } else if (showingPair) {
-        await _pause(2200);
-        showingPair = false;
       } else if (showingTrump) {
         await _pause(2000);
         showingTrump = false;
+      } else if (showingPair) {
+        await _pause(2200);
+        showingPair = false;
       } else if (game.actor < 0) {
         if (!game.misdeal) break;
         // Time to see whose cards were no good.

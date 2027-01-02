@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../controller.dart';
@@ -53,7 +55,7 @@ class _ActionAreaState extends State<ActionArea> {
     final c = widget.controller, g = c.game;
     final child = c.yourTurn
         ? _Settle(
-            key: ValueKey((g.phase, g.canShowPair, g.closing != null)),
+            key: ValueKey((g.phase, g.closing != null)),
             child: _yourTurn(),
           )
         : _waiting(c, g);
@@ -201,21 +203,17 @@ class _ActionAreaState extends State<ActionArea> {
         return _prompt(_playing(g), [
           if (g.canReveal)
             _primary('Show trump', () => c.act(const Move.open())),
-          if (g.canShowPair)
-            _primary('Show pair', () => c.act(const Move.pair())),
           if (c.maySingle) _secondary('Play single', _askSingle),
-          if (g.closing != null) _secondary('Close round', _close),
+          if (g.closing case final end?)
+            // Lit up when there is nothing left to play for.
+            end.waives
+                ? _secondary('Fast forward', _close)
+                : _FastForward(onTap: _close, narrow: _side),
         ]);
     }
   }
 
   String _playing(Game g) {
-    if (g.canShowPair) {
-      final goal = g.goalWithPair(_you);
-      return _side
-          ? 'Bid ${g.goal} → $goal'
-          : 'Your King and Queen change the bid: ${g.goal} → $goal';
-    }
     if (g.mustTrump) {
       final has = g.legalCards.first.suit == g.trump;
       if (_side) return has ? 'Play a trump' : 'No trump? Any card';
@@ -243,7 +241,7 @@ class _ActionAreaState extends State<ActionArea> {
       if (end.rest) return 'Your cards win every round from here';
       final state = end.made ? 'Bid made' : 'Bid failed';
       return !end.waives
-          ? '$state. Play on, or close the round'
+          ? '$state. Nothing left to play for'
           : end.made
           ? '$state. All 8 rounds would win ${g.raisedStake}'
           : '$state. Below half it costs ${g.raisedStake}';
@@ -286,13 +284,13 @@ class _ActionAreaState extends State<ActionArea> {
     if (end.waives) {
       final one = c.game.stake, two = c.game.raisedStake;
       final sure = await _confirm(
-        'Close the round?',
+        'Fast forward?',
         end.made
             ? 'Your side could still take all 8 rounds, which wins $two '
-                  'points. Closing now wins $one.'
+                  'points. Ending it now wins $one.'
             : 'They could still end below half of their bid, which costs '
-                  'them $two points. Closing now costs them $one.',
-        yes: 'Close round',
+                  'them $two points. Ending it now costs them $one.',
+        yes: 'Fast forward',
         no: 'Play on',
       );
       if (!sure) return;
@@ -382,6 +380,83 @@ class _ActionAreaState extends State<ActionArea> {
     minimumSize: WidgetStateProperty.all(const Size(double.infinity, 46)),
     padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 6)),
   );
+}
+
+/// Ends a hand that is already decided. It glows a few times, so that nobody
+/// plays on for nothing.
+class _FastForward extends StatefulWidget {
+  const _FastForward({required this.onTap, required this.narrow});
+  final VoidCallback onTap;
+  final bool narrow;
+
+  @override
+  State<_FastForward> createState() => _FastForwardState();
+}
+
+class _FastForwardState extends State<_FastForward>
+    with SingleTickerProviderStateMixin {
+  late final _glow = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    MediaQuery.disableAnimationsOf(context) ? _glow.value = 1 : _glow.forward();
+  }
+
+  @override
+  void dispose() {
+    _glow.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Icon(
+      Icons.fast_forward_rounded,
+      size: widget.narrow ? 20 : 26,
+    );
+    const label = Text('Fast forward');
+    return AnimatedBuilder(
+      animation: _glow,
+      builder: (context, child) {
+        // Three times up and down, and it stays lit.
+        final wave = (1 - cos(_glow.value * 5 * pi)) / 2;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: Palette.us.withValues(alpha: 0.25 + 0.55 * wave),
+                blurRadius: 6 + 10 * wave,
+                spreadRadius: 1 + 2 * wave,
+              ),
+            ],
+          ),
+          child: child,
+        );
+      },
+      child: widget.narrow
+          ? FilledButton(
+              onPressed: widget.onTap,
+              style: _ActionAreaState._narrow,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  icon,
+                  const FittedBox(fit: BoxFit.scaleDown, child: label),
+                ],
+              ),
+            )
+          : FilledButton.icon(
+              onPressed: widget.onTap,
+              icon: icon,
+              label: label,
+            ),
+    );
+  }
 }
 
 /// A light bulb that glows while there is something to ask.

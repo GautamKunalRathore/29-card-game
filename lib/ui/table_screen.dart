@@ -345,10 +345,7 @@ class _TableScreenState extends State<TableScreen> {
   /// beside your cards trump on the left and the buttons on the right.
   Widget _wide(BoxConstraints box) {
     final bar = (box.maxHeight * 0.145).clamp(46.0, 80.0);
-    final cardWidth = (box.maxHeight * 0.34 / CardView.ratio).clamp(
-      50.0,
-      150.0,
-    );
+    final cardWidth = (box.maxHeight * 0.3 / CardView.ratio).clamp(50.0, 150.0);
     final corner = (box.maxWidth * 0.14).clamp(84.0, 170.0);
     final playing = !ActionArea.inTheMiddle(controller);
     final c = controller;

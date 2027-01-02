@@ -77,10 +77,11 @@ const lessons = [
   Lesson(
     title: 'The pair',
     text:
-        'King and Queen of trump in one hand are a pair. Once trump is shown '
-        'and your side has won a round, tap Show pair on your turn. If the '
-        'bidding side shows it, the bid drops by 4, but never below 16. If '
-        'the other side shows it, the bid goes up by 4.',
+        'King and Queen of trump in one hand are a pair. As soon as trump is '
+        'shown, the pair is shown too, all by itself. If the bidding side '
+        'has it, the bid drops by 4, but never below 16. If the other side '
+        'has it, the bid goes up by 4. Play one of the two before that, and '
+        'the pair is gone.',
     question: 'Trump is spades. Which two cards are the pair?',
     cards: ['KS', 'JS', 'QS', 'KH'],
     right: {'KS', 'QS'},
@@ -319,21 +320,22 @@ const _rules = [
   ),
   (
     'Pair',
-    'King and Queen of trump in one hand, with neither played yet. Once trump '
-        'is shown and your side has won a round after that, you can show them '
-        'on your turn. Shown by the bidding side, the bid drops by 4, but not below '
-        '16. Shown by the other side, it goes up by 4, but not above 29. If '
-        'you forget, the pair is shown when you play one of the two.',
+    'King and Queen of trump in one hand, with neither played yet. They are '
+        'shown by themselves as soon as trump is. If the bidding side has '
+        'them, the bid drops by 4, but not below 16. If the other side has '
+        'them, it goes up by 4, but not above 29. A house rule can make the '
+        'pair wait until its side has won a round after that.',
   ),
   (
-    'Closing the round',
-    'Once trump is shown and the result is certain, you can tap Close round on '
-        'your turn instead of playing the last cards. That is when the bid is '
-        'made, when it can no longer be made, or when you lead and nobody can '
-        'beat your cards. It is offered only if nothing you cannot see could '
-        'change the result, such as a pair. The computer never closes. If a '
-        'side could still win double, or make the bidders lose double, only '
-        'that side may close, and it gives up the chance.',
+    'Fast forward',
+    'Once the result is certain, Fast forward lights up on your turn and ends '
+        'the hand without the last cards. That is when the bid is made, when '
+        'it can no longer be made, or when you lead and nobody can beat your '
+        'cards. It is offered only if nothing you cannot see could change the '
+        'result, such as a pair while trump is hidden. The computer never '
+        'uses it. If a side could still win double, or make the bidders lose '
+        'double, only that side may end the hand. The button is not lit then, '
+        'because there is still something to play for.',
   ),
   (
     'Scoring',

@@ -24,7 +24,7 @@ void main() {
     states = [
       doubled.toJson(),
       for (final state in <bool Function(Game)>[
-        (g) => g.actor == 0 && g.canShowPair,
+        (g) => pairComes(g, 0),
         (g) => g.voidReason == VoidReason.noTrumpPoint,
         (g) => g.phase == Phase.chooseTrump && g.actor == 0,
         (g) => g.phase == Phase.single && g.actor == 0 && g.leader != 0,
@@ -65,17 +65,21 @@ void main() {
       find.descendant(of: find.byType(Hand), matching: find.text('Pair'));
 
   testWidgets('showing your pair lowers your own bid', (tester) async {
-    final g = reach((g) => g.actor == 0 && g.canShowPair && g.bidder == 0);
+    final g = reach((g) => pairComes(g, 0) && g.bidder == 0);
     final bid = g.bid, goal = g.goalWithPair(0);
     expect(goal, lessThan(bid));
     final store = await show(tester, g);
     expect(tags(), findsNWidgets(2));
-    expect(find.text('Bid $bid → $goal'), findsOneWidget);
-    await tester.tap(find.text('Show pair'));
+    expect(find.text('Show pair'), findsNothing);
+    await tester.tap(find.text('Show trump'));
+    await tester.pump(const Duration(milliseconds: 400));
+    // One after the other: first trump, then the pair.
+    expect(find.text('Trump is ${g.trump!.label}'), findsOneWidget);
+    expect(find.text('You show the pair'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1800));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('You show the pair'), findsOneWidget);
     expect(find.text('The bid is now $goal instead of $bid'), findsOneWidget);
-    expect(find.text('Show pair'), findsNothing);
     expect(tags(), findsNothing);
     expect(store.loadMatch()!.goal, goal);
     // The table goes on by itself, and it is still your turn.
@@ -87,11 +91,12 @@ void main() {
   });
 
   testWidgets('against you, a pair raises the bid', (tester) async {
-    final g = reach((g) => g.actor == 0 && g.canShowPair && g.bidder == 1);
+    final g = reach((g) => pairComes(g, 0) && g.bidder == 1);
     final goal = g.goalWithPair(0);
     expect(goal, greaterThan(g.bid));
     await show(tester, g);
-    await tester.tap(find.text('Show pair'));
+    await tester.tap(find.text('Show trump'));
+    await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('The bid is now $goal'), findsOneWidget);
     await close(tester);
@@ -114,7 +119,6 @@ void main() {
     await close(tester);
     await show(tester, secret((g) => holding(g) && g.bidder == 0));
     expect(tags(), findsNWidgets(2));
-    expect(find.text('Show pair'), findsNothing, reason: 'still a secret');
     await close(tester);
   });
 
@@ -178,9 +182,9 @@ void main() {
         final game = Game.fromJson(state);
         await show(tester, game, size: size, textScale: scale);
         await tester.pump(const Duration(milliseconds: 600));
-        final pair = find.text('Show pair');
-        if (pair.evaluate().isNotEmpty) {
-          await tester.tap(pair);
+        if (pairComes(game)) {
+          await tester.tap(find.text('Show trump'));
+          await tester.pump(const Duration(seconds: 2));
           await tester.pump(const Duration(milliseconds: 400));
           expect(find.textContaining('the pair'), findsOneWidget);
         }

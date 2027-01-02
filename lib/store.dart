@@ -232,16 +232,17 @@ class Store extends ChangeNotifier {
 
   Rules get rules {
     final r = _rules;
-    // The rule book was chosen before this rule existed.
-    final book = r.copyWith(lastOpens: false);
-    return !_prefs.containsKey('ruleLastOpens') &&
-            book == RulePreset.ruleBook.rules
-        ? book
-        : r;
+    // The rule book may have been chosen before these rules existed.
+    final book = r.copyWith(
+      lastOpens: _prefs.containsKey('ruleLastOpens') ? null : false,
+      pairWaits: _prefs.containsKey('rulePairWaits') ? null : true,
+    );
+    return book == RulePreset.ruleBook.rules ? book : r;
   }
 
   Rules get _rules => Rules(
     lastOpens: _flag('ruleLastOpens', fallback: true),
+    pairWaits: _flag('rulePairWaits', fallback: false),
     pair: _flag('rulePair', fallback: true),
     doubling: _flag('ruleDoubling', fallback: true),
     dealerMustBid: _flag('ruleDealer', fallback: false),
@@ -281,6 +282,7 @@ class Store extends ChangeNotifier {
     }
     _prefs
       ..setBool('rulePair', r.pair)
+      ..setBool('rulePairWaits', r.pairWaits)
       ..setBool('ruleDoubling', r.doubling)
       ..setBool('ruleDealer', r.dealerMustBid)
       ..setBool('ruleLastTrick', r.lastTrickPoint)

@@ -217,7 +217,7 @@ void main() {
     (s) => table(
       s,
       (g) => midTrick(g) && g.bidder == 2 && g.points[0] > 2,
-      from: 30,
+      from: 55,
     ),
   );
   screen(
@@ -225,23 +225,23 @@ void main() {
     (s) => table(
       s,
       (g) =>
-          g.actor == 0 &&
-          g.canShowPair &&
+          pairComes(g, 0) &&
           g.bidder == 0 &&
           g.bid > 17 &&
           g.maxBid - g.points[1] >= g.goalWithPair(0),
-      from: 60,
+      from: 63,
     ),
     settings: look(LookPreset.palace),
     then: (tester) async {
-      await tester.tap(find.text('Show pair'));
+      await tester.tap(find.text('Show trump'));
+      await tester.pump(const Duration(seconds: 2));
       await tester.pump(const Duration(milliseconds: 400));
     },
   );
   screen(
     '3_midnight',
     (s) =>
-        table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen, from: 60),
+        table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen, from: 32),
     settings: look(LookPreset.midnight),
   );
   screen(
@@ -250,7 +250,7 @@ void main() {
       s,
       (g) =>
           scored(g) && g.actor == 0 && g.phase == Phase.bidding && g.bid >= 17,
-      from: 18,
+      from: 28,
     ),
     settings: look(LookPreset.heirloom),
   );
@@ -258,7 +258,7 @@ void main() {
   screen(
     '6_upright',
     (s) =>
-        table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen, from: 60),
+        table(s, (g) => midTrick(g) && g.bidder == 0 && !g.trumpOpen, from: 32),
     settings: look(LookPreset.club),
     upright: true,
   );

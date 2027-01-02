@@ -28,7 +28,10 @@ List<String> ruleNotes(Rules r) {
       r.seventhPoint == SeventhPoint.off
           ? 'The 7th card needs no point of its suit'
           : 'The 7th card needs another point of its suit',
-    if (!r.pair) 'No King and Queen pair',
+    if (!r.pair)
+      'No King and Queen pair'
+    else if (r.pairWaits)
+      'A pair counts once its side has won a round after trump is shown',
     if (!r.lastOpens) 'The hand is cancelled if nobody shows trump',
     if (!r.openerTrumps) 'Whoever shows trump may play any card',
     if (r.trumpWaits) "The bidder can't lead trump before it is shown",
@@ -337,10 +340,23 @@ class RulesScreen extends StatelessWidget {
       ],
       Toggle(
         'King and Queen pair',
-        detail: 'Showing it moves the bid by 4, but not below ${r.minBid}',
+        detail: 'It moves the bid by 4, but not below ${r.minBid}',
         value: r.pair,
         onChanged: (v) => set(r.copyWith(pair: v)),
       ),
+      if (r.pair) ...[
+        const SizedBox(height: 8),
+        Choice(
+          title: 'The pair is shown by itself',
+          values: const [false, true],
+          value: r.pairWaits,
+          label: (wait) => wait ? 'After winning a round' : 'With trump',
+          blurb: r.pairWaits
+              ? 'Once trump is out, its side has to win a round first.'
+              : 'As soon as trump is shown, if neither card was played.',
+          onChanged: (v) => set(r.copyWith(pairWaits: v)),
+        ),
+      ],
       Toggle(
         'Trump always comes out',
         detail: r.lastOpens

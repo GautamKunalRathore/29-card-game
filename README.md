@@ -20,8 +20,9 @@ The Indian card game 29 for Android. Offline, free, no ads, no tracking. Play wi
 - A light bulb for hints, and a look at every card after each hand
 - The score is kept on cards, as at a real table: red hearts for points won, black spades for points lost
 - See who took every round and what it was worth
-- Close a round as soon as its result is certain, instead of playing the last cards
-- House rules for the way your region plays, under Settings: start from Bangladesh, West Bengal, Uttar Pradesh or the rule book, then change any of 23 rules
+- Played cards lie in a cross, each in front of its player, and the one that leads is framed
+- Fast forward lights up as soon as the result is certain, so nobody plays the last cards for nothing
+- House rules for the way your region plays, under Settings: start from Bangladesh, West Bengal, Uttar Pradesh or the rule book, then change any of 24 rules
 
 ## Rules used
 
@@ -34,11 +35,11 @@ Regional rules differ. These are the defaults, and [the table below](#house-rule
 - A player who can't follow suit may show trump, and must then play a trump if able. If nobody has after seven rounds, it turns over by itself and counts for the last one.
 - Double (2 points) and redouble (4 points) before the second deal.
 - Single hand: before the first lead, anyone with at least one card that could lose may play alone, without trump or doubling. Their partner sits out and they lead. All eight rounds win 3 points, the first lost round costs 3.
-- Pair: a player who holds King and Queen of trump may show them on their turn, once trump is shown and their team has won a round since. That lowers the bid by 4 for the bidders (never below 16) or raises it by 4 against them (never above 29).
+- Pair: if a player holds King and Queen of trump when trump is shown, the pair is shown by itself. That lowers the bid by 4 for the bidders (never below 16) or raises it by 4 against them (never above 29).
 - The cards are also thrown in if one player holds four Jacks or the defenders have no trumps.
 - The deal always passes to the next player, also after cards were thrown in. Nobody deals twice in a row.
 - Only the bidding team, or the single player's, scores. Bidders who take all eight rounds win double (2, or 4 if it was doubled), and bidders who take less than half of their original bid lose double, whatever a pair did to it. The match ends at +6 or −6 (or ±3).
-- Closing the round: once trump is shown and nothing a player cannot see could change the result, they may end the hand on their turn. That is when the bid is made, when it can no longer be made, or when they lead and win every round from there. If a double win or loss is still possible, only the side that would gain from it may close, and gives it up. Computer players never close.
+- Fast forward: once nothing a player cannot see could change the result, they may end the hand on their turn. That is when the bid is made, when it can no longer be made, or when they lead and win every round from there. If a double win or loss is still possible, only the side that would gain from it may end the hand, and gives it up. Computer players never do.
 
 ## House rules
 
@@ -64,6 +65,7 @@ A match keeps the rules it began with. At a table with friends the host's rules 
 | 7th card trump | Yes | No |
 | 7th card trump needs | 1 point of its suit in all 8 cards | 1 more besides the 7th card, or nothing |
 | King and Queen pair | Moves the bid by 4 | No pair |
+| The pair is shown | Together with trump | Once its side has won a round after that |
 | Nobody shows trump | It turns over for the last round | The hand is cancelled |
 | Whoever shows trump | Must play one | May play any card |
 | Bidder leads trump before it is shown | Allowed | Not allowed |

@@ -31,6 +31,7 @@ Rules randomRules(Random r) {
     halfOfGoal: r.nextBool(),
     oneMore: r.nextBool(),
     lastOpens: r.nextBool(),
+    pairWaits: r.nextBool(),
   );
 }
 
@@ -56,7 +57,6 @@ Move randomMove(Game g, Random r) {
       return Move.single(yes: g.hasWeakCard(g.actor) && r.nextInt(12) == 0);
     case Phase.playing:
       if (g.canReveal && r.nextBool()) return const Move.open();
-      if (g.canShowPair && r.nextBool()) return const Move.pair();
       final legal = g.legalCards;
       return Move.play(legal[r.nextInt(legal.length)]);
     case Phase.voided || Phase.handOver || Phase.matchOver:

@@ -12,7 +12,6 @@ enum Act {
   redouble,
   single,
   open,
-  pair,
   play,
   close,
 }
@@ -30,7 +29,6 @@ class Move {
   const Move.redouble({required bool yes}) : this._(Act.redouble, yes ? 1 : 0);
   const Move.single({required bool yes}) : this._(Act.single, yes ? 1 : 0);
   const Move.open() : this._(Act.open);
-  const Move.pair() : this._(Act.pair);
   const Move.play(PlayingCard card) : this._(Act.play, card as int);
   const Move.close() : this._(Act.close);
 
@@ -55,7 +53,6 @@ class Move {
     Act.redouble => g.answerRedouble(yes),
     Act.single => g.answerSingle(yes),
     Act.open => g.revealTrump(),
-    Act.pair => g.showPair(),
     Act.play => g.play(card),
     Act.close => g.closeRound(),
   };

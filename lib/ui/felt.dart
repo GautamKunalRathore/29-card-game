@@ -19,45 +19,61 @@ class _Plan {
     final middle = size.width / 2;
     const margin = 4.0;
     if (wide) {
-      // Too low for two cards on top of each other: all four in a row, in the
-      // order they sit, below Partner.
+      // A small cross, each card in front of its player. It is as high as the
+      // table, so Partner sits beside their card and not above it.
       final width = min(
-        (size.height - partnerHeight - 2) / CardView.ratio,
-        (size.width - 2 * seatWidth - 5 * gap) / 4,
+        (size.height - 2 - gap) / 2 / CardView.ratio,
+        (size.width - 2 * seatWidth - 6 * gap) / 3,
       ).clamp(34.0, 150.0);
       card = Size(width, width * CardView.ratio);
-      final top = max(partnerHeight, (size.height - card.height) / 2);
-      final y = top + card.height / 2, step = width + gap;
+      final y = size.height / 2, up = (card.height + gap) / 2;
+      final step = width + 2 * gap;
       spots = [
-        Offset(middle + step * 0.5, y),
-        Offset(middle + step * 1.5, y),
-        Offset(middle - step * 0.5, y),
-        Offset(middle - step * 1.5, y),
+        Offset(middle, y + up),
+        Offset(middle + step, y),
+        Offset(middle, y - up),
+        Offset(middle - step, y),
       ];
-      partner = Offset(spots[2].dx, top - partnerHeight);
-      sides = max(0, min(y - seatHeight / 2, size.height - seatHeight));
+      sides = max(0, y - seatHeight / 2);
+      // The corners of the cross are free, above and below the side players.
+      final top = max(0.0, y - up - card.height / 2);
+      final bottom = min(sides, y - card.height / 2) - 1;
+      final edge = middle - width / 2 - 2 * gap;
+      strip = Rect.fromLTRB(6, top, edge, max(top + 24, bottom));
+      final high = min(partnerHeight, strip.height);
+      partner = Rect.fromLTWH(
+        edge - _Seat.inlineWidth,
+        strip.center.dy - high / 2,
+        _Seat.inlineWidth,
+        high,
+      );
     } else {
-      // Three columns: a side player above their card, and in the middle
-      // Partner's card above yours.
+      // The same cross, with every player above it or above their card.
       final width = [
         (size.height - partnerHeight - gap) / 2 / CardView.ratio,
-        (size.width - 2 * margin - 2 * gap) / 3,
-        size.width * 0.235,
+        (size.width - 2 * margin - 4 * gap) / 3,
+        size.width * 0.205,
       ].reduce(min).clamp(34.0, 150.0);
       card = Size(width, width * CardView.ratio);
       final used = partnerHeight + 2 * card.height + gap;
       final top = max(0.0, (size.height - used) / 2);
-      final column = max(width, seatWidth);
-      final block = seatHeight + gap + card.height;
-      sides = max(0, top + (used - block) * 0.6);
+      final step = width + 2 * gap;
+      final y = top + partnerHeight + card.height + gap / 2;
+      sides = max(0, y - card.height / 2 - gap - seatHeight);
       final low = sides + seatHeight + gap + card.height / 2;
       spots = [
         Offset(middle, top + used - card.height / 2),
-        Offset(size.width - margin - column / 2, low),
+        Offset(middle + step, low),
         Offset(middle, top + partnerHeight + card.height / 2),
-        Offset(margin + column / 2, low),
+        Offset(middle - step, low),
       ];
-      partner = Offset(middle, top);
+      partner = Rect.fromLTWH(
+        middle - _Seat.inlineWidth / 2,
+        top,
+        _Seat.inlineWidth,
+        partnerHeight,
+      );
+      strip = Rect.fromLTRB(6, top, partner.left - 8, top + partnerHeight);
     }
     edges = [
       Offset(middle, size.height + card.height),
@@ -73,9 +89,12 @@ class _Plan {
   final bool wide;
   late final Size card;
 
-  /// Top centre of Partner's seat, and the top of the seats at the sides.
-  late final Offset partner;
+  /// Partner's seat, and the top of the seats at the sides.
+  late final Rect partner;
   late final double sides;
+
+  /// Free space at the top left. There is as much on the right, and below.
+  late final Rect strip;
 
   /// By place: where a played card lies, and where it comes from.
   late final List<Offset> spots, edges;
@@ -106,26 +125,58 @@ class Felt extends StatelessWidget {
     final plan = _Plan(size, wide: sideways || size.width > size.height * 1.9);
     final card = plan.card;
     final resting = c.resting;
-    final partner = question == null ? plan.partner : Offset(size.width / 2, 0);
+    // The middle is taken by a question or by somebody's cards.
+    final taken = question != null || plan.wide && g.misdeal;
+    final partner = !taken
+        ? plan.partner
+        : Rect.fromLTWH(
+            (size.width - _Seat.inlineWidth) / 2,
+            0,
+            _Seat.inlineWidth,
+            _Plan.partnerHeight,
+          );
+    final strip = plan.strip;
+    final across = Rect.fromLTRB(
+      size.width - strip.right,
+      strip.top,
+      size.width - strip.left,
+      strip.bottom,
+    );
     // A hint is given where the question is, if that is here too.
     final note = !sideways
         ? null
         : question == null
         ? c.message
         : c.problem ?? c.notice;
-    final beside = partner.dx - _Seat.inlineWidth / 2 - 14;
+    final beneath = Rect.fromLTRB(
+      strip.left,
+      size.height - strip.bottom,
+      strip.right,
+      size.height - strip.top,
+    );
+    final noteAt = taken
+        ? Rect.fromLTRB(
+            6,
+            0,
+            partner.left - 8,
+            min(_Plan.partnerHeight, plan.sides) - 2,
+          )
+        : beneath;
+    final leading = resting == null && g.trick.length > 1
+        ? g.winning(g.trick).seat
+        : -1;
     final calm = MediaQuery.disableAnimationsOf(context);
     return Stack(
       clipBehavior: Clip.hardEdge,
       children: [
-        AnimatedPositioned(
+        AnimatedPositioned.fromRect(
           duration: calm ? Duration.zero : const Duration(milliseconds: 250),
           curve: Curves.easeOutCubic,
-          left: partner.dx - _Seat.inlineWidth / 2,
-          top: partner.dy,
-          width: _Seat.inlineWidth,
-          height: _Plan.partnerHeight,
-          child: Center(child: _Seat(controller: c, seat: 2, inline: true)),
+          rect: partner,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _Seat(controller: c, seat: 2, inline: true),
+          ),
         ),
         for (final seat in [3, 1])
           Positioned(
@@ -156,6 +207,28 @@ class Felt extends StatelessWidget {
               ),
             ),
           ),
+        // Where the cards still to come will lie.
+        if (resting == null && question == null && g.phase == Phase.playing)
+          for (var seat = 0; seat < 4; seat++)
+            if (seat != g.sittingOut && g.trick.every((p) => p.seat != seat))
+              Positioned.fromRect(
+                rect: Rect.fromCenter(
+                  center: plan.spots[g.rules.place(seat)],
+                  width: card.width,
+                  height: card.height,
+                ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(card.width * 0.09),
+                    border: Border.all(
+                      color: context.look.line.withValues(
+                        alpha: seat == g.actor ? 0.9 : 0.4,
+                      ),
+                      width: seat == g.actor ? 2 : 1,
+                    ),
+                  ),
+                ),
+              ),
         for (final p in resting ?? g.trick)
           _TrickCard(
             key: ValueKey(p.card.id),
@@ -167,17 +240,15 @@ class Felt extends StatelessWidget {
             child: CardView(
               p.card,
               width: card.width,
-              highlight: resting != null && p.seat == g.lastWinner
+              // Who has the round, or who would if it ended now.
+              highlight: p.seat == (resting == null ? leading : g.lastWinner)
                   ? teamColor(teamOf(p.seat))
                   : null,
             ),
           ),
         if (sideways && !c.gathering)
-          Positioned(
-            left: partner.dx + _Seat.inlineWidth / 2 + 8,
-            right: 6,
-            top: 1,
-            height: _Plan.partnerHeight - 2,
+          Positioned.fromRect(
+            rect: across,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -189,15 +260,14 @@ class Felt extends StatelessWidget {
             ),
           ),
         if (note != null)
-          Positioned(
-            left: 6,
-            top: 2,
-            width: beside,
-            height: _Plan.partnerHeight - 4,
+          Positioned.fromRect(
+            rect: noteAt,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Notice(note, maxWidth: beside),
+              alignment: noteAt == beneath
+                  ? Alignment.centerRight
+                  : Alignment.centerLeft,
+              child: Notice(note, maxWidth: noteAt.width),
             ),
           ),
         if (g.misdeal && !c.shuffling)
@@ -374,7 +444,7 @@ class Shown extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller, g = c.game, trump = g.trump!;
     final width = low ? 27.0 : 50.0;
-    if (c.showingPair) {
+    if (c.showingPair && !c.showingTrump) {
       return _panel(
         context,
         cards: [

@@ -35,7 +35,7 @@ final _situations = <String, bool Function(Game)>{
   'no suit': (g) => _turn(g, 3) && g.canReveal,
   'their 7th': (g) => _turn(g, 2) && g.indicator != null && g.bidder == 1,
   'your 7th': (g) => _turn(g, 2) && g.indicator != null && g.bidder == 0,
-  'pair': (g) => _turn(g, 2) && g.canShowPair,
+  'pair': (g) => _turn(g, 2) && pairComes(g, 2),
   'closing': (g) => _turn(g, 3) && g.closing != null,
   'alone': (g) => _turn(g, 0) && g.soloist == 0 && g.tricksDone > 0,
   'against single': (g) => _turn(g, 2) && g.soloist.isOdd,
@@ -110,6 +110,37 @@ void main() {
     expect(tester.takeException(), isNull, reason: when);
   }
 
+  /// Every played card lies on the side of whoever played it.
+  void checkCross(WidgetTester tester, Game g, String when) {
+    final at = {
+      for (final p in g.trick)
+        g.rules.place(p.seat): tester.getCenter(
+          find.descendant(
+            of: named('_TrickCard'),
+            matching: find.byWidgetPredicate(
+              (w) => w is CardView && w.card == p.card,
+            ),
+          ),
+        ),
+    };
+    final middle = tester.getCenter(find.byType(Felt));
+    for (final MapEntry(key: place, value: card) in at.entries) {
+      final off = card - middle;
+      if (place.isOdd) {
+        expect(place == 1 ? off.dx : -off.dx, greaterThan(30), reason: when);
+      } else {
+        expect(off.dx.abs(), lessThan(1), reason: when);
+        if (at[2 - place] case final other?) {
+          expect(
+            place == 0 ? card.dy - other.dy : other.dy - card.dy,
+            greaterThan(50),
+            reason: when,
+          );
+        }
+      }
+    }
+  }
+
   for (final (size, scale) in [
     (const Size(568, 320), 1.0),
     (const Size(640, 340), 1.3),
@@ -151,6 +182,7 @@ void main() {
           );
           await tester.pump(const Duration(seconds: 1));
           check(tester, when);
+          checkCross(tester, g, when);
           // Something is announced at the same time.
           final trump = find.byType(TrumpTile);
           expect(
@@ -168,16 +200,19 @@ void main() {
             check(tester, '$when, message');
           }
           // Trump or a pair is shown to everybody.
-          final show = [
-            if (g.canReveal) 'Show trump',
-            if (g.canShowPair) 'Show pair',
-          ];
-          if (show.isNotEmpty && !clockwise) {
-            await tester.tap(find.text(show.first));
+          if (g.canReveal && !clockwise) {
+            final pair = pairComes(g);
+            await tester.tap(find.text('Show trump'));
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 400));
             expect(find.byType(Shown), findsOneWidget, reason: when);
-            check(tester, '$when, ${show.first}');
+            check(tester, '$when, trump');
+            if (pair) {
+              await tester.pump(const Duration(seconds: 2));
+              await tester.pump(const Duration(milliseconds: 400));
+              expect(find.textContaining('the pair'), findsOneWidget);
+              check(tester, '$when, pair');
+            }
             await tester.pump(const Duration(seconds: 3));
             expect(find.byType(Shown), findsNothing, reason: when);
           }

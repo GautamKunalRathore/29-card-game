@@ -435,91 +435,91 @@ void main() {
   });
 
   group('pair', () {
-    Game run(int bidder, int goal, {String mine = '9S KS QS'}) {
-      // Seat 0 wins the first trick with trump already open.
-      return table(
-          [mine, '7S 7C 7D', '8S 8C 8D', '7H 8H QC'],
-          bidder: bidder,
-          indicator: '7S',
-          goal: goal,
-        )
-        ..trumpOpen = true
-        ..indicator = null
-        ..play(c('9S'))
-        ..play(c('7S'))
-        ..play(c('8S'))
-        ..play(c('7H'));
-    }
+    const wait = Rules(pairWaits: true);
 
-    int shown(int bidder, int goal) => (run(bidder, goal)..showPair()).goal;
+    /// Seat 1 is out of hearts and shows trump, which is spades.
+    Game run(
+      int bidder,
+      int goal, {
+      String mine = '8H KS QS',
+      String partner = 'JH 8C 8D',
+      String left = '9H 10C AC',
+      Rules rules = const Rules(),
+    }) => table(
+      [mine, '7C 9C 7D', partner, left],
+      trump: Suit.spades,
+      bidder: bidder,
+      goal: goal,
+      rules: rules,
+    )..play(c('8H'));
+
+    int shown(int bidder, int goal) => (run(bidder, goal)..revealTrump()).goal;
 
     test('bidding side needs four fewer, never under 16', () {
       expect(shown(0, 21), 17);
       expect(shown(0, 20), 16);
       expect(shown(2, 18), 16);
-      expect(run(0, 16).canShowPair, isFalse, reason: 'it changes nothing');
-      expect((run(0, 22)..showPair()).pairSeat, 0);
+      final low = run(0, 16)..revealTrump();
+      expect((low.goal, low.pairSeat), (16, -1), reason: 'changes nothing');
     });
     test('defending side adds four, never over 29', () {
       expect(shown(1, 18), 22);
       expect(shown(3, 26), 29);
     });
-    test('is only shown when its holder decides, and only once', () {
+    test('is shown together with trump, whoever shows it', () {
       final g = run(0, 20);
-      expect((g.goal, g.pairSeat, g.canShowPair), (20, -1, true));
-      g.showPair();
-      expect((g.goal, g.canShowPair, g.actor), (16, false, 0));
-      expect(g.showPair, throwsA(isA<IllegalMove>()));
+      expect((g.goal, g.pairSeat), (20, -1));
+      g.revealTrump();
+      // The turn and the cards stay as they are.
+      expect((g.goal, g.pairSeat, g.actor), (16, 0, 1));
+      expect(g.hands[0], unorderedEquals([c('KS'), c('QS')]));
+      g.play(c('7C'));
+      expect(g.goal, 16, reason: 'only once');
     });
-    test('needs both cards in the same hand', () {
-      expect(run(0, 20, mine: '9S KS QH').canShowPair, isFalse);
-    });
-    test('needs a round won by that side since trump was opened', () {
-      // Left opens trump in the first round and Partner has already won it
-      // with the Jack, so the round counts. Before that, nothing does.
+    test('the 7th card may complete it', () {
       final g = table(
-        ['8H KS QS', '7H 7C 7D', 'JH 8C 8D', '9C 10C AC'],
-        trump: Suit.spades,
+        ['8H KS', '7C 9C 7D', 'JH 8C 8D', '9H 10C AC'],
+        bidder: 0,
+        indicator: 'QS',
         goal: 20,
-      );
-      expect(g.canShowPair, isFalse);
-      g
-        ..play(c('8H'))
-        ..play(c('7H'))
-        ..play(c('JH'))
-        ..revealTrump()
-        ..play(c('9C'));
-      expect((g.lastWinner, g.canShowPair), (2, false));
-      g
-        ..play(c('8C'))
-        ..play(c('10C'));
-      expect((g.actor, g.canShowPair), (0, true));
-
-      // The other side wins it: no pair for you.
-      final lost = table(
-        ['8H KS QS', '7H 7C 7D', '9H 8C 8D', 'JH 10C AC'],
-        trump: Suit.spades,
-        goal: 20,
-      )..trumpOpen = true;
-      lost
-        ..play(c('8H'))
-        ..play(c('7H'))
-        ..play(c('9H'))
-        ..play(c('JH'))
-        ..play(c('10C'));
-      expect((lost.actor, lost.canShowPair), (0, false));
-    });
-    test('is shown by itself when one of the two is played', () {
-      final g = run(0, 20)..play(c('KS'));
+      )..play(c('8H'));
+      g.revealTrump();
       expect((g.goal, g.pairSeat), (16, 0));
-      expect((run(0, 20, mine: '9S KS QS 7D')..play(c('7D'))).goal, 20);
+    });
+    test('needs both cards in the same hand, and neither played', () {
+      final apart = run(0, 20, mine: '8H KS QC', partner: 'JH QS 8D');
+      expect((apart..revealTrump()).pairSeat, -1);
+      final gone = run(0, 20, mine: '8H KS 7S', partner: 'JH 8C 8D')
+        ..revealTrump();
+      expect(gone.goal, 20);
+    });
+    test('as a house rule it waits for a round won since', () {
+      // Partner wins the round in which trump was shown, so it counts.
+      final g = run(0, 20, rules: wait)..revealTrump();
+      expect((g.goal, g.pairSeat), (20, -1));
+      g
+        ..play(c('7C'))
+        ..play(c('JH'))
+        ..play(c('9H'));
+      expect((g.lastWinner, g.goal, g.pairSeat), (2, 16, 0));
+
+      // The other side wins it: no pair yet.
+      final lost = run(
+        0,
+        20,
+        partner: '9H 8C 8D',
+        left: 'JH 10C AC',
+        rules: wait,
+      )..revealTrump();
+      lost
+        ..play(c('7C'))
+        ..play(c('9H'))
+        ..play(c('JH'));
+      expect((lost.lastWinner, lost.goal, lost.pairSeat), (3, 20, -1));
     });
     test('can be switched off', () {
-      final g = run(0, 20);
-      final off = Game.fromJson(
-        g.toJson()..['rules'] = const Rules(pair: false).toJson(),
-      );
-      expect((g.canShowPair, off.canShowPair), (true, false));
+      final off = run(0, 20, rules: const Rules(pair: false))..revealTrump();
+      expect((off.goal, off.pairSeat), (20, -1));
     });
   });
 
